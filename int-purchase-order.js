@@ -1,7 +1,5 @@
-const API = 'https://dark-truth-f3df.chamith-c96.workers.dev/api';
+const { $, esc, api, toast, ROLE_LABEL } = App;
 const APP_ID = 'int_purchase_order';
-const $ = id => document.getElementById(id);
-const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt2 = n => isFinite(n) ? Number(n).toFixed(2) : '0.00';
 const todayISO = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
 const SHIPPING_TERMS = ['FOB','EXW','FCA'];
@@ -9,48 +7,15 @@ const getTerm = () => $('incoTerm').value;
 const getCurrency = () => $('currency').value;
 const hasShipping = () => SHIPPING_TERMS.includes(getTerm());
 
-const IDLE_GO = () => location.replace('index.html');
-
-/* ---- idle timeout: sign out after 1 hour without activity ---- */
-const IDLE_MS = 60 * 60 * 1000;
-const idleExpired = () => { try { const t = +sessionStorage.getItem('po_last') || 0; return !!t && Date.now() - t > IDLE_MS; } catch { return false; } };
-let _lastTouch = 0;
-function touch(force) {
-  const n = Date.now(); if (!force && n - _lastTouch < 10000) return;
-  _lastTouch = n; try { sessionStorage.setItem('po_last', String(n)); } catch {}
-}
-function idleOut() { try { sessionStorage.removeItem('po_jwt'); sessionStorage.setItem('po_idle', '1'); } catch {} IDLE_GO(); }
-function idleCheck() { if (sessionStorage.getItem('po_jwt') && idleExpired()) idleOut(); }
-['mousemove','keydown','click','scroll','touchstart'].forEach(ev => window.addEventListener(ev, () => touch(), { passive: true, capture: true }));
-document.addEventListener('visibilitychange', () => { if (!document.hidden) idleCheck(); });
-setInterval(idleCheck, 30000);
-idleCheck(); if (sessionStorage.getItem('po_jwt')) touch(true);
-let token = sessionStorage.getItem('po_jwt') || '';
 let me = null, caps = {}, perm = { review:false, approve:false }, cur = null, mySig = null;
 let PRODUCTS = [];
 const isAdmin = () => !!caps.manage_data;
-const roleLabel = r => String(r || '').replace(/_/g,' ').replace(/\b\w/g, c => c.toUpperCase());
+const isFin = () => ['executive_finance','manager_finance','super_admin'].includes(me.role);   // may leave notes / send to regulatory
+const canReadNotes = () => ['director_finance','super_admin'].includes(me.role);
+const roleLabel = r => ROLE_LABEL[r] || String(r || '').replace(/_/g,' ');
 const safeSig = s => (typeof s === 'string' && /^data:image\/png;base64,/.test(s)) ? s : null;
-
-function goHome() { location.replace('index.html'); }
-function logout() { sessionStorage.removeItem('po_jwt'); goHome(); }
-
-async function api(path, method='GET', payload) {
-  const r = await fetch(API + path, {
-    method,
-    headers: { 'Content-Type':'application/json', Authorization:'Bearer ' + token },
-    body: payload ? JSON.stringify(payload) : undefined,
-  });
-  const j = await r.json().catch(() => ({}));
-  if (r.status === 401 || (r.status === 403 && /password change/i.test(j.error || ''))) { logout(); throw new Error(j.error || 'Signed out'); }
-  if (!r.ok) throw new Error(j.error || ('Request failed (' + r.status + ')'));
-  return j;
-}
-
-function toast(m, bad) {
-  const t = $('toast'); t.textContent = m; t.className = bad ? 'err' : ''; t.style.display = 'block';
-  clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', 4500);
-}
+const goHome = () => App.home();
+const logout = () => App.signOut();
 
 const openModal = id => $(id).classList.add('show');
 const closeModal = id => $(id).classList.remove('show');
@@ -201,7 +166,7 @@ function recalcTotal() {
 const csvEscape = v => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g,'""') + '"' : s; };
 function exportCSV() {
   const term = getTerm(), cur2 = getCurrency(), ship = hasShipping(), pay = $('paymentMethod').value;
-  const rows = [['INTERNAL PURCHASE ORDER'],[],['Supplier',$('supplier').value],['Month',$('month').value],['Order Ref No',$('orderRef').value],['Date',$('orderDate').value],['INCO Terms',term],['Currency',cur2],['Payment Method',pay + (pay === 'T/T' && $('ttDays').value ? ' [' + $('ttDays').value + ' days]' : '')],['Shipping Method',$('shippingMethod').value],['Market',$('market').value],[]];
+  const rows = [['INTERNAL PURCHASE ORDER'],[],['Supplier',$('supplier').value],['Month',$('month').value],['Order Ref No',$('orderRef').value],['Date',$('orderDate').value],['INCO Terms',term],['Currency',cur2],['Payment Method',pay + (pay === 'L/C' && $('ttDays').value ? ' [' + $('ttDays').value + ' days]' : '')],['Shipping Method',$('shippingMethod').value],['Market',$('market').value],[]];
   const head = ['Product Code','Description','Packs',`${term} (${cur2})`];
   if (ship) head.push(`Shipping (${cur2})`);
   head.push('On Hand','SDQ','Qty',$('totalTh').textContent,'AMS','Stock Duration','Free Goods','Urgency','ETA');
@@ -403,7 +368,7 @@ function collect() {
       urgency: sel === '__date__' ? val(tr, '.shipment-date') : sel, eta: val(tr, '.eta-input'),
     };
   }).filter(i => i.product_code || i.description);
-  const tt = $('paymentMethod').value === 'T/T';
+  const tt = $('paymentMethod').value === 'L/C';   // credit days are only entered (and saved) for L/C
   return {
     app_id: APP_ID, items,
     header: {
@@ -446,43 +411,87 @@ function paintSigs(o) {
 
 const show = (id, on) => { $(id).style.display = on ? '' : 'none'; };
 const STAGES = [
-  { key:'draft',            label:'Draft' },
-  { key:'in_review',        label:'Submitted' },
-  { key:'pending_approval', label:'Reviewed' },
-  { key:'approved',         label:'Approved' },
-  { key:'rejected',         label:'Rejected' },
+  { key:'draft',              label:'Draft' },
+  { key:'pending_regulatory', label:'Regulatory' },
+  { key:'in_review',          label:'In Review' },
+  { key:'pending_approval',   label:'Pending Approval' },
+  { key:'approved',           label:'Approved' },
+  { key:'rejected',           label:'Rejected' },
 ];
 const stageLabel = k => (STAGES.find(s => s.key === k) || { label: String(k || '').replace(/_/g, ' ') }).label;
-let ORDERS = [], activeTab = 'draft', ordQuery = '';
+let ORDERS = [], activeTab = 'draft', ordQuery = '', ordFrom = '', ordTo = '';
 const visibleStages = () => STAGES.filter(s => s.key !== 'draft' || caps.prepare);
+const sealsDone = o => !!(o && o.regulatory_reg_by && o.regulatory_imp_by);
 
 function refreshUi() {
   const st = cur ? cur.status : 'new', mgr = !!caps.prepare, mine = !cur || cur.created_by === me.emp;
   const edit = mgr && mine && (st === 'new' || st === 'draft');
-  const rev = st === 'in_review' && perm.review && cur && cur.created_by !== me.emp;
-  const apr = st === 'pending_approval' && perm.approve && cur && cur.created_by !== me.emp && cur.reviewed_by !== me.emp;
+  const rev = st === 'in_review' && perm.review && cur && cur.reviewer_assigned === me.emp && cur.created_by !== me.emp;
+  const apr = st === 'pending_approval' && perm.approve && cur && cur.created_by !== me.emp && cur.reviewed_by !== me.emp && (!cur.regulatory_required || sealsDone(cur));
+  const rejApr = st === 'pending_approval' && perm.approve && cur && cur.created_by !== me.emp;
+  const force = st === 'pending_approval' && isFin() && !sealsDone(cur);
   show('bNew', mgr); show('bSave', edit); show('bSubmit', edit); show('bAddRow', edit || rev);
-  show('bReview', rev); show('bApprove', apr); show('bReject', rev || apr);
+  show('bReview', rev); show('bApprove', apr); show('bReject', rev || rejApr); show('bForceReg', force);
   show('bProducts', isAdmin()); show('bAms', isAdmin()); show('bStock', isAdmin());
   show('sheetBody', !!cur || mgr); show('emptyHint', !cur && !mgr);
   $('stChip').textContent = cur ? `#${cur.id} · ${stageLabel(st)}` : 'New order';
   $('sheetBody').classList.toggle('ro', !(edit || rev));
+  let hint = '';
+  if (cur && st === 'in_review' && !rev) hint = 'Assigned reviewer: ' + (cur.reviewer_assigned_name || '—');
+  else if (cur && st === 'pending_regulatory') hint = 'Waiting for the two regulatory seals';
+  else if (cur && st === 'pending_approval' && cur.regulatory_required && !sealsDone(cur)) hint = 'Regulatory seals incomplete';
+  $('stHint').textContent = hint;
+  paintSeal(cur); paintAdvisory();
   renderOrders(); growAll();
 }
 
-function newOrder() { cur = null; fill({}); paintSigs(null); refreshUi(); }
+function paintSeal(o) {
+  const on = !!o && (o.regulatory_required || o.regulatory_reg_by || o.regulatory_imp_by);
+  show('sealBox', on); if (!on) return;
+  [['Reg', 'regulatory_reg'], ['Imp', 'regulatory_imp']].forEach(([k, f]) => {
+    const sig = safeSig(o[f + '_sig']);
+    $('seal' + k + 'Sig').innerHTML = sig ? `<img src="${sig}" alt="seal">` : '<span class="sig-ph">pending</span>';
+    $('seal' + k + 'Who').textContent = o[f + '_by_name'] || '';
+    $('seal' + k + 'At').textContent = o[f + '_at'] ? String(o[f + '_at']).slice(0, 16) : '';
+    $('seal' + k + 'Note').textContent = o[f + '_note'] || '';
+  });
+}
+
+/* notes for the Director Finance: written by executive/manager finance (and super admin), read only by Director Finance */
+let NOTES = [];
+function paintAdvisory() {
+  const st = cur ? cur.status : '', writer = !!cur && isFin() && st === 'pending_approval', reader = !!cur && canReadNotes();
+  show('advisory', writer || reader); show('advAdd', writer);
+  $('advList').innerHTML = reader ? (NOTES.length ? NOTES.map(n =>
+    `<div class="adv-n"><b>${esc(n.author_name || n.author)}</b> <span>${esc(String(n.created_at || '').slice(0, 16))}</span><div>${esc(n.note)}</div></div>`).join('')
+    : '<div class="empty" style="padding:8px">No notes on this order.</div>') : '';
+}
+async function loadNotes(id) {
+  NOTES = [];
+  if (canReadNotes()) { try { NOTES = (await api('/orders/' + id + '/notes')).notes || []; } catch {} }
+}
+$('advBtn').onclick = async () => {
+  const t = $('advText').value.trim(); if (!t || !cur) return;
+  try { await api('/orders/' + cur.id + '/notes', 'POST', { note: t }); $('advText').value = ''; toast('Note sent to the Director Finance'); await loadNotes(cur.id); paintAdvisory(); }
+  catch (e) { toast(e.message, true); }
+};
+
+function newOrder() { cur = null; NOTES = []; fill({}); paintSigs(null); refreshUi(); }
 
 async function openOrder(id) {
   const { order } = await api('/orders/' + id);
   cur = order; fill(order); paintSigs(order);
+  await loadNotes(order.id);
   if (STAGES.some(s => s.key === order.status)) activeTab = order.status;
   refreshUi();
-  if (order.reject_reason && order.status === 'draft') toast('Returned by reviewer: ' + order.reject_reason, true);
+  if (order.reject_reason && order.status === 'draft') toast('Returned: ' + order.reject_reason, true);
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
+const ID_QUERY = /^#?\d+$/;
 async function loadOrders() {
-  try { ORDERS = (await api('/orders?app_id=' + APP_ID)).orders || []; }
+  const q = ordQuery.trim();
+  try { ORDERS = (await api('/orders?app_id=' + APP_ID + (q && !ID_QUERY.test(q) ? '&q=' + encodeURIComponent(q) : ''))).orders || []; }
   catch (e) { ORDERS = []; toast(e.message, true); }
   renderOrders();
 }
@@ -490,26 +499,31 @@ async function loadOrders() {
 function renderOrders() {
   const stages = visibleStages();
   if (!stages.some(s => s.key === activeTab)) activeTab = stages[0].key;
-  const count = k => ORDERS.filter(o => o.status === k).length;
+  const q = ordQuery.trim(), idq = ID_QUERY.test(q) ? q.replace('#', '') : '';
+  const day = o => String(o.order_date || o.created_at || '').slice(0, 10);
+  const match = o => (!idq || String(o.id) === idq) && (!ordFrom || day(o) >= ordFrom) && (!ordTo || day(o) <= ordTo);
+  const count = k => ORDERS.filter(o => o.status === k && match(o)).length;
   $('ordTabs').innerHTML = stages.map(s =>
     `<button class="tab ${s.key === activeTab ? 'on' : ''}" role="tab" data-tab="${s.key}">${s.label}<span class="cnt">${count(s.key)}</span></button>`).join('');
-  const q = ordQuery.trim().toLowerCase();
-  const rows = ORDERS.filter(o => o.status === activeTab && (!q ||
-    String(o.id).includes(q) || (o.supplier || '').toLowerCase().includes(q) || (o.order_ref || '').toLowerCase().includes(q) || (o.created_by_name || '').toLowerCase().includes(q)));
+  const rows = ORDERS.filter(o => o.status === activeTab && match(o));
   $('ordList').innerHTML = rows.length ? rows.map(o => {
-    const who = activeTab === 'approved' ? 'Approved by ' + (o.approved_by_name || '—')
-      : activeTab === 'pending_approval' ? 'Reviewed by ' + (o.reviewed_by_name || '—') : (o.created_by_name || '');
+    const who = o.status === 'approved' ? 'Approved by ' + (o.approved_by_name || '—')
+      : o.status === 'pending_approval' ? 'Reviewed by ' + (o.reviewed_by_name || '—')
+      : o.status === 'in_review' ? 'Reviewer: ' + (o.reviewer_assigned_name || '—') : (o.created_by_name || '');
     const note = o.reject_reason && (o.status === 'draft' || o.status === 'rejected') ? ` <span class="rj" title="${esc(o.reject_reason)}">↩ ${esc(o.reject_reason)}</span>` : '';
     const del = o.status === 'draft' && caps.prepare && o.created_by === me.emp ? `<button class="del-btn" data-del="${o.id}" title="Delete draft">×</button>` : '<span></span>';
     return `<div class="ord-row ${cur && cur.id === o.id ? 'sel' : ''}" data-id="${o.id}"><b>#${o.id}</b>` +
       `<span class="g">${esc(o.supplier || '(no supplier)')}${o.order_ref ? ' · ' + esc(o.order_ref) : ''}${note}</span>` +
-      `<span class="g">${esc(who)}</span><span class="g">${esc(String(o.order_date || o.created_at || '').slice(0, 10))}</span>` +
+      `<span class="g">${esc(who)}</span><span class="g">${esc(day(o))}</span>` +
       `<span class="amt">${esc(Number(o.total_value || 0).toFixed(2))} ${esc(o.currency || '')}</span>${del}</div>`;
-  }).join('') : `<div class="empty">No ${esc(stageLabel(activeTab).toLowerCase())} orders${q ? ' match your search' : ''}.</div>`;
+  }).join('') : `<div class="empty">No ${esc(stageLabel(activeTab).toLowerCase())} orders${q || ordFrom || ordTo ? ' match your search' : ''}.</div>`;
 }
 
 $('ordTabs').addEventListener('click', e => { const t = e.target.closest('[data-tab]'); if (t) { activeTab = t.dataset.tab; renderOrders(); } });
-$('ordSearch').addEventListener('input', e => { ordQuery = e.target.value; renderOrders(); });
+let searchTimer = null;
+$('ordSearch').addEventListener('input', e => { ordQuery = e.target.value; clearTimeout(searchTimer); searchTimer = setTimeout(loadOrders, 350); });
+$('ordFrom').addEventListener('change', e => { ordFrom = e.target.value; renderOrders(); });
+$('ordTo').addEventListener('change', e => { ordTo = e.target.value; renderOrders(); });
 $('ordList').addEventListener('click', async e => {
   const d = e.target.closest('[data-del]');
   if (d) {
@@ -523,21 +537,54 @@ $('ordList').addEventListener('click', async e => {
   try { await openOrder(row.dataset.id); } catch (err) { toast(err.message, true); }
 });
 
+/* submit dialog: pick the reviewer and say whether regulatory approval is needed */
+async function submitDialog() {
+  let reviewers = [];
+  try { reviewers = (await api('/reviewers')).reviewers || []; } catch (e) { toast(e.message, true); return null; }
+  if (!reviewers.length) { toast('No active reviewer accounts found. Ask your manager to add them.', true); return null; }
+  return new Promise(resolve => {
+    const m = App.modal('Submit order', `
+      <div><label>Send to reviewer</label>
+        ${reviewers.map((r, i) => `<label style="display:flex;gap:8px;align-items:center;text-transform:none;font-size:13px;color:#1a2332;margin:4px 0"><input type="radio" name="smRev" value="${esc(r.emp)}" > <span><b>${esc(r.name)}</b> <span style="color:#5a6675">— ${esc(roleLabel(r.role))}</span></span></label>`).join('')}</div>
+      <div><label>Does this order need regulatory approval?</label>
+        <label style="display:flex;gap:8px;align-items:center;text-transform:none;font-size:13px;color:#1a2332;margin:4px 0"><input type="radio" name="smReg" value="1"> Yes — send to Regulatory first, then to the reviewer</label>
+        <label style="display:flex;gap:8px;align-items:center;text-transform:none;font-size:13px;color:#1a2332;margin:4px 0"><input type="radio" name="smReg" value="0"> No — send straight to the reviewer</label></div>
+      <div class="cm-warn">⚠ Your signature will be stamped on this order. It is your responsibility to state correctly whether regulatory approval is needed. All submissions are recorded against your employee number.</div>
+      <div class="cm-msg err" id="smMsg"></div>
+      <div class="cm-row"><button class="cm-btn" type="button" id="smNo">Cancel</button><button class="cm-btn go" type="button" id="smOk">Submit</button></div>`, { closable: false });
+    m.q('#smNo').onclick = () => { m.close(); resolve(null); };
+    m.q('#smOk').onclick = () => {
+      const rv = m.el.querySelector('input[name=smRev]:checked'), rg = m.el.querySelector('input[name=smReg]:checked');
+      if (!rv) return (m.q('#smMsg').textContent = 'Choose a reviewer.');
+      if (!rg) return (m.q('#smMsg').textContent = 'Say whether regulatory approval is needed.');
+      m.close(); resolve({ reviewer_assigned: rv.value, regulatory_required: rg.value === '1' });
+    };
+  });
+}
+
 async function act(kind) {
   try {
-    if (['submit','review','approve'].includes(kind) && !mySig) return toast('Upload your PNG signature first.', true);
+    if (['submit','review','approve'].includes(kind) && !mySig) return toast('Upload your PNG signature first (👤 Profile).', true);
     const data = collect();
     if (kind === 'save' || kind === 'submit') {
-      if (kind === 'submit' && !confirm('Submit for review? Your signature will be applied automatically.')) return;
       if (cur && cur.id) await api('/orders/' + cur.id, 'PUT', data);
       else { const r = await api('/orders', 'POST', data); cur = { id:r.id, status:'draft', created_by:me.emp }; }
-      if (kind === 'submit') await api(`/orders/${cur.id}/submit`, 'PATCH');
+      if (kind === 'submit') {
+        const d = await submitDialog();
+        if (!d) { await loadOrders(); await openOrder(cur.id); return toast('Draft saved. Not submitted.'); }
+        const r = await api(`/orders/${cur.id}/submit`, 'PATCH', d);
+        await loadOrders(); await openOrder(cur.id);
+        return toast(r.status === 'pending_regulatory' ? 'Submitted: sent to Regulatory' : 'Submitted: sent to the reviewer');
+      }
     } else if (kind === 'review') {
       await api(`/orders/${cur.id}/review-edit`, 'PUT', data);
-      await api(`/orders/${cur.id}/review`, 'PATCH');
+      await api(`/orders/${cur.id}/review`, 'PATCH', {});
     } else if (kind === 'approve') {
-      if (!confirm('Approve this order? Your signature will be applied.')) return;
-      await api(`/orders/${cur.id}/approve`, 'PATCH');
+      if (!confirm('Approve this order? Your signature will be applied and this is recorded against your employee number.')) return;
+      await api(`/orders/${cur.id}/approve`, 'PATCH', {});
+    } else if (kind === 'forcereg') {
+      if (!confirm('Send this order to Regulatory approval? After both seals it returns to the review queue.')) return;
+      await api(`/orders/${cur.id}/force-regulatory`, 'PATCH', {});
     } else if (kind === 'reject') {
       const reason = prompt('Reason for rejection (required):'); if (!reason) return;
       const r = await api(`/orders/${cur.id}/reject`, 'PATCH', { reason });
@@ -546,27 +593,11 @@ async function act(kind) {
     }
     await loadOrders();
     await openOrder(cur.id);
-    toast({ save:'Draft saved', submit:'Submitted for review', review:'Reviewed — sent for approval', approve:'Approved' }[kind]);
+    toast({ save:'Draft saved', review:'Reviewed: sent for approval', approve:'Approved', forcereg:'Sent to Regulatory' }[kind]);
   } catch (e) { toast(e.message, true); }
 }
 
-function paintMySig() { $('sigPrev').innerHTML = mySig ? `<img src="${mySig}" alt="signature">` : '<span class="sig-ph">No signature uploaded</span>'; }
-$('bSig').onclick = () => { setMsg('sigMsg',''); openModal('sigModal'); paintMySig(); };
-$('sigFile').onchange = e => {
-  const f = e.target.files[0]; if (!f) return;
-  if (f.type !== 'image/png') return setMsg('sigMsg', 'Please choose a PNG file.', 'err');
-  if (f.size > 150 * 1024) return setMsg('sigMsg', 'File too large (max 150 KB).', 'err');
-  const rd = new FileReader();
-  rd.onload = () => { $('sigPrev').innerHTML = `<img src="${rd.result}" alt="signature">`; $('sigSave').disabled = false; $('sigSave').dataset.d = rd.result; setMsg('sigMsg',''); };
-  rd.readAsDataURL(f);
-};
-$('sigSave').onclick = async () => {
-  try {
-    await api('/me/profile', 'PATCH', { signature_image: $('sigSave').dataset.d });
-    mySig = $('sigSave').dataset.d; $('sigSave').disabled = true; setMsg('sigMsg', '✓ Signature saved.', 'ok');
-  } catch (e) { setMsg('sigMsg', e.message, 'err'); }
-};
-
+$('bSig').onclick = () => App.openProfile({ me, onSaved: u => { mySig = safeSig(u.signature_image); $('whoChip').textContent = `${u.name} · ${roleLabel(u.role)}`; } });
 $('bBack').onclick = goHome;
 $('bOut').onclick = logout;
 $('bNew').onclick = () => { if (confirm('Start new order? Unsaved changes lost.')) newOrder(); };
@@ -577,21 +608,23 @@ $('bPrint').onclick = () => window.print();
 $('bProducts').onclick = () => { pmClear(); openModal('pmModal'); $('pmSearch').focus(); };
 $('bAms').onclick = () => { setMsg('amsMsg',''); openModal('amsModal'); };
 $('bStock').onclick = () => { setMsg('stkMsg',''); openModal('stkModal'); };
-['Save','Submit','Review','Approve','Reject'].forEach(k => { $('b' + k).onclick = () => act(k.toLowerCase()); });
+[['Save','save'],['Submit','submit'],['Review','review'],['Approve','approve'],['Reject','reject'],['ForceReg','forcereg']].forEach(([id, k]) => { $('b' + id).onclick = () => act(k); });
 
 async function boot() {
   try {
     const r = await api('/me');
     me = r.user; caps = r.caps || {};
     if (me.must_change_password) return goHome();
-    mySig = safeSig(me.signature_image); paintMySig();
+    if (me.role === 'regulatory') return location.replace('regulatory.html');
+    mySig = safeSig(me.signature_image);
     const cfg = (await api('/app-config')).apps.find(a => a.app_id === APP_ID);
     perm = { review: cfg?.can_review === 1, approve: cfg?.can_approve === 1 };
     $('whoChip').textContent = `${me.name} · ${roleLabel(me.role)}`;
-    activeTab = caps.prepare ? 'draft' : perm.review ? 'in_review' : perm.approve ? 'pending_approval' : 'in_review';
+    activeTab = caps.prepare ? 'draft' : perm.review ? 'in_review' : (perm.approve || isFin()) ? 'pending_approval' : 'in_review';
     await Promise.all([loadProducts(), loadAms(), loadStock(), loadOrders()]);
     newOrder();
-    if (!mySig && (caps.prepare || perm.review || perm.approve)) toast('Upload your PNG signature (✍ Signature) before submitting, reviewing or approving.');
+    App.startNotifications({ me, perm, onChange: () => loadOrders() });
+    if (!mySig && (caps.prepare || perm.review || perm.approve)) toast('Upload your PNG signature (👤 Profile) before submitting, reviewing or approving.');
   } catch (e) { toast(e.message, true); }
 }
-if (token) boot(); else goHome();
+if (App.getToken()) boot(); else goHome();

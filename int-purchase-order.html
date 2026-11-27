@@ -115,10 +115,25 @@
   #toast.err { background:var(--danger); }
   @media (max-width:640px) { .orders-panel, .actionbar, .sheet-body { padding-left:10px; padding-right:10px; } .ord-row { grid-template-columns:50px 1fr 100px; } .ord-row .g:nth-of-type(2), .ord-row .g:nth-of-type(3) { display:none; } }
 
+  .searchbar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:6px; }
+  .searchbar label { font-size:11px; color:var(--muted); display:flex; align-items:center; gap:4px; }
+  .searchbar input[type=date] { padding:5px 6px; border:1px solid var(--border-strong); border-radius:6px; font:inherit; font-size:12px; }
+  .hint { color:var(--muted); font-size:12px; }
+  .advisory { margin:10px 20px 0; border:1px solid #fdba74; background:#fff7ed; border-radius:8px; padding:8px 12px; }
+  .adv-h { font-weight:700; font-size:12px; color:#9a3412; } .adv-h span { font-weight:400; }
+  .adv-n { border-top:1px solid #fed7aa; margin-top:6px; padding-top:4px; font-size:12px; } .adv-n span { color:var(--muted); margin-left:6px; }
+  .adv-add { display:flex; gap:8px; margin-top:6px; } .adv-add input { flex:1; padding:6px 8px; border:1px solid var(--border-strong); border-radius:6px; font:inherit; }
+  .seal { border:1px solid var(--line); margin-top:12px; }
+  .seal-title { background:#eceff4; border-bottom:1px solid var(--line); text-align:center; font-weight:700; font-size:11px; padding:4px; letter-spacing:.3px; }
+  .seal-t { width:100%; border-collapse:collapse; table-layout:fixed; }
+  .seal-t th, .seal-t td { border:1px solid var(--line); padding:3px 6px; text-align:left; font-size:11px; vertical-align:middle; }
+  .seal-t th { font-size:10px; text-transform:uppercase; background:#f6f7fa; }
+  .seal-sig { height:52px; text-align:center !important; } .seal-sig img { max-height:46px; max-width:100%; }
+  .seal-t span { color:var(--muted); margin:0 6px; } .seal-t i { color:#333; }
   @page { size:A4 landscape; margin:7mm; }
   @media print {
     html, body { background:#fff; font-size:10px; } body { padding:0; }
-    .toolbar, .orders-panel, .actionbar, #emptyHint, #toast, .del-btn, .c-del, .ac-list, .info { display:none !important; }
+    .toolbar, .orders-panel, .actionbar, .advisory, #emptyHint, #toast, .del-btn, .c-del, .ac-list, .info { display:none !important; }
     .sheet { box-shadow:none; border-radius:0; max-width:none; }
     .sheet-header { background:none !important; color:#000; padding:0 0 4px; } .sheet-header h1 { font-size:14px; }
     .sheet-body { padding:0; } .ro { opacity:1; }
@@ -144,7 +159,7 @@
       <button class="btn-ghost" id="bBack">← Apps</button>
       <button class="btn-ghost" id="bList">📋 Orders</button>
       <button class="btn-ghost" id="bNew">+ New</button>
-      <button class="btn-ghost" id="bSig">✍ Signature</button>
+      <button class="btn-ghost" id="bSig">👤 Profile</button>
       <button class="btn-ghost" id="bProducts" style="display:none">🗂 Products</button>
       <button class="btn-ghost" id="bAms" style="display:none">📈 AMS</button>
       <button class="btn-ghost" id="bStock" style="display:none">📦 Stock</button>
@@ -157,7 +172,7 @@
   <div class="orders-panel" id="ordPanel">
     <div class="orders-top">
       <div class="tabs" id="ordTabs" role="tablist"></div>
-      <input type="search" id="ordSearch" placeholder="Search # / supplier / ref / name" autocomplete="off">
+      <div class="searchbar"><input type="search" id="ordSearch" placeholder="Search ref / supplier / product / #id" autocomplete="off"><label>From <input type="date" id="ordFrom"></label><label>To <input type="date" id="ordTo"></label></div>
     </div>
     <div id="ordList"></div>
   </div>
@@ -165,11 +180,19 @@
   <div class="actionbar">
     <span class="st-chip" id="stChip">New order</span>
     <button id="bSave" style="background:var(--primary);display:none">Save Draft</button>
-    <button id="bSubmit" style="background:var(--success);display:none">Submit for Review</button>
+    <button id="bSubmit" style="background:var(--success);display:none">Submit…</button>
     <button id="bReview" style="background:var(--warn);display:none">Pass Review</button>
     <button id="bApprove" style="background:var(--success);display:none">Approve</button>
     <button id="bReject" style="background:var(--danger);display:none">Reject</button>
+    <button id="bForceReg" style="background:#7c3aed;display:none">Send to Regulatory</button>
+    <span class="hint" id="stHint"></span>
     <button id="bAddRow" style="background:#fff;color:var(--text);border-color:var(--border-strong);display:none">+ Add Row</button>
+  </div>
+
+  <div class="advisory" id="advisory" style="display:none">
+    <div class="adv-h">Notes for the Director Finance <span>(visible to the Director Finance only)</span></div>
+    <div id="advList"></div>
+    <div class="adv-add" id="advAdd" style="display:none"><input type="text" id="advText" maxlength="1000" placeholder="Add a note for the Director Finance (optional)" autocomplete="off"><button id="advBtn" style="background:var(--primary);color:#fff">Add note</button></div>
   </div>
 
   <div class="empty" id="emptyHint" style="display:none;padding:28px">Select an order from the list above to view it.</div>
@@ -215,6 +238,15 @@
 
     <div class="notes-row"><label for="notes">Notes</label><input type="text" id="notes" autocomplete="off"></div>
 
+    <div class="seal" id="sealBox" style="display:none">
+      <div class="seal-title">GS HEALTH - REGULATORY CIRCULATION FOR ORDER PROCESSING</div>
+      <table class="seal-t">
+        <tr><th>Registration Status</th><th>IMPORT LICENSE STATUS</th></tr>
+        <tr><td class="seal-sig" id="sealRegSig"></td><td class="seal-sig" id="sealImpSig"></td></tr>
+        <tr><td><b id="sealRegWho"></b> <span id="sealRegAt"></span> <i id="sealRegNote"></i></td><td><b id="sealImpWho"></b> <span id="sealImpAt"></span> <i id="sealImpNote"></i></td></tr>
+      </table>
+    </div>
+
     <div class="bottom">
       <div class="signs">
         <div class="sign"><div class="t">Prepared By</div><div class="sig-box" id="sigPrep"><span class="sig-ph">signed automatically</span></div><div class="n"><span id="sigPrepN"></span> <span style="color:var(--muted)" id="sigPrepD"></span></div></div>
@@ -225,20 +257,6 @@
         <span class="label" id="totalLabel">Total Order Value</span>
         <span class="value" id="totalOrderValue">0.00</span>
       </div>
-    </div>
-  </div>
-</div>
-
-<!-- Signature modal -->
-<div class="modal-backdrop" id="sigModal">
-  <div class="modal">
-    <div class="mhead"><h2>My Signature</h2><button class="mx" data-close>×</button></div>
-    <div class="mbody">
-      <p style="font-size:12px;color:var(--muted);margin:0">Upload a PNG of your signature (max 150 KB, transparent background recommended). It will be applied automatically when you submit, review or approve.</p>
-      <div class="sig-box" id="sigPrev"><span class="sig-ph">No signature uploaded</span></div>
-      <input type="file" id="sigFile" accept="image/png">
-      <button class="btn-primary" id="sigSave" style="background:var(--primary);color:#fff" disabled>Save Signature</button>
-      <div class="pm-msg" id="sigMsg"></div>
     </div>
   </div>
 </div>
@@ -292,6 +310,7 @@
 
 <div id="toast"></div>
 
+<script src="common.js"></script>
 <script src="products.js"></script>
 <script src="int-purchase-order.js"></script>
 </body>

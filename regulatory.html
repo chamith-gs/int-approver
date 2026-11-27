@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Regulatory Approval</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#eef1f6; --line:#9aa3b0; --border:#d9dfe7; --text:#1a2332; --muted:#5a6675; --primary:#2563eb; --success:#059669; --danger:#dc2626; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; background:var(--bg); color:var(--text); font-family:'Inter',system-ui,sans-serif; font-size:13px; line-height:1.4; }
+  body { padding:16px 10px; }
+  .sheet { background:#fff; max-width:1400px; margin:0 auto; border-radius:10px; box-shadow:0 8px 24px rgba(15,23,42,.1); overflow:hidden; }
+  .sheet-header { background:linear-gradient(135deg,#1e3a8a,#2563eb 55%,#0ea5e9); color:#fff; padding:12px 20px; display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap; }
+  .sheet-header h1 { font-size:18px; font-weight:800; letter-spacing:1.2px; margin:0; text-transform:uppercase; }
+  .subtitle { font-size:12px; opacity:.85; }
+  .toolbar { display:flex; gap:6px; flex-wrap:wrap; }
+  button { font:inherit; font-weight:600; padding:7px 13px; border-radius:6px; border:1px solid transparent; cursor:pointer; white-space:nowrap; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .btn-ghost { background:rgba(255,255,255,.12); color:#fff; border-color:rgba(255,255,255,.28); } .btn-ghost:hover { background:rgba(255,255,255,.22); }
+  .btn-white { background:#fff; color:#1d4ed8; }
+  .panel { padding:12px 20px; border-bottom:1px solid var(--border); background:#fbfcfe; }
+  .panel h2 { margin:0 0 8px; font-size:12px; text-transform:uppercase; letter-spacing:1px; color:var(--muted); }
+  #list { background:#fff; border:1px solid var(--border); border-radius:8px; max-height:260px; overflow-y:auto; }
+  .row { display:grid; grid-template-columns:56px 1fr 170px 100px 110px 120px; gap:10px; padding:8px 10px; border-bottom:1px solid #f1f3f7; cursor:pointer; font-size:12px; align-items:center; }
+  .row:hover { background:#f0f5ff; } .row.sel { background:#e0e9ff; }
+  .row .g { color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .pill { padding:2px 8px; border-radius:10px; font-size:10px; font-weight:700; text-align:center; background:#fef3c7; color:#92400e; } .pill.half { background:#dbeafe; color:#1e40af; }
+  .empty { padding:20px; color:var(--muted); text-align:center; }
+  .body { padding:12px 20px 20px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); border-top:1px solid var(--line); border-left:1px solid var(--line); margin-bottom:10px; }
+  .grid .f { border-right:1px solid var(--line); border-bottom:1px solid var(--line); padding:2px 6px 4px; min-width:0; word-wrap:break-word; }
+  .grid .f.wide { grid-column:span 2; } .grid label { display:block; font-size:9px; font-weight:700; color:var(--muted); text-transform:uppercase; }
+  table.items { width:100%; border-collapse:collapse; table-layout:fixed; font-size:11px; }
+  table.items th, table.items td { border:1px solid var(--line); padding:3px 5px; vertical-align:top; word-wrap:break-word; overflow-wrap:anywhere; }
+  table.items th { background:#eceff4; font-size:9px; text-transform:uppercase; text-align:left; }
+  table.items td.n { text-align:right; }
+  .notes { border:1px solid var(--line); border-top:0; padding:4px 6px; }
+  .seal { border:1px solid var(--line); margin-top:12px; max-width:760px; }
+  .seal-title { background:#eceff4; border-bottom:1px solid var(--line); text-align:center; font-weight:700; font-size:11px; padding:4px; }
+  .seal-t { width:100%; border-collapse:collapse; table-layout:fixed; }
+  .seal-t th, .seal-t td { border:1px solid var(--line); padding:4px 6px; text-align:left; font-size:11px; vertical-align:middle; }
+  .seal-t th { font-size:10px; text-transform:uppercase; background:#f6f7fa; }
+  .seal-sig { height:70px; text-align:center !important; } .seal-sig img { max-height:60px; max-width:100%; }
+  .seal-sig input { width:100%; margin:4px 0; padding:5px 7px; border:1px solid #b8c2cf; border-radius:6px; font:inherit; font-size:12px; }
+  .seal-t span { color:var(--muted); margin:0 6px; }
+  .ph { color:var(--muted); }
+  .sign-warn { background:#fff7ed; border:1px solid #fdba74; color:#9a3412; border-radius:6px; padding:6px 10px; font-size:12px; margin-top:10px; max-width:760px; }
+  @media (max-width:640px) { .row { grid-template-columns:50px 1fr 90px; } .row .g:nth-of-type(2), .row .g:nth-of-type(3) { display:none; } }
+  @page { size:A4 landscape; margin:7mm; }
+  @media print {
+    html, body { background:#fff; font-size:10px; } body { padding:0; }
+    .toolbar, .panel, .seal-sig input, .seal-sig button, .sign-warn, .cm-bell { display:none !important; }
+    .sheet { box-shadow:none; border-radius:0; max-width:none; } .sheet-header { background:none !important; color:#000; padding:0 0 4px; }
+    .body { padding:0; } table.items { font-size:9px; } .seal { max-width:none; } * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="sheet-header">
+    <div><h1>Regulatory Approval</h1><div class="subtitle" id="who">Loading…</div></div>
+    <div class="toolbar">
+      <button class="btn-ghost" id="bBack">← Apps</button>
+      <button class="btn-ghost" id="bProfile">👤 Profile</button>
+      <button class="btn-white" id="bPrint">🖨 Print / PDF</button>
+      <button class="btn-ghost" id="bOut">Sign out</button>
+    </div>
+  </div>
+  <div class="panel">
+    <h2>Orders waiting for regulatory seals</h2>
+    <div id="list"></div>
+  </div>
+  <div class="body" id="detail"><div class="empty">Select an order above.</div></div>
+</div>
+<script src="common.js"></script>
+<script src="regulatory.js"></script>
+</body>
+</html>
