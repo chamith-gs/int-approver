@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Internal Purchase Order</title>
+</head>
+<body>
+
+<div class="sheet">
+  <div class="sheet-header">
+    <div>
+      <h1>Internal Purchase Order</h1>
+      <div class="subtitle" id="whoChip">Loading…</div>
+    </div>
+    <div class="toolbar">
+      <button class="btn-ghost" id="bBack">← Orders</button>
+      <button class="btn-ghost" id="bNew" hidden>+ New</button>
+      <button class="btn-ghost" id="bSig">👤 Profile</button>
+      <button class="btn-ghost" id="bProducts" hidden>🗂 Products</button>
+      <button class="btn-ghost" id="bAms" hidden>📈 AMS</button>
+      <button class="btn-ghost" id="bStock" hidden>📦 Stock</button>
+      <button class="btn-ghost" id="bCsv">⬇ CSV</button>
+      <button class="btn-primary" id="bPrint">🖨 Print / PDF</button>
+      <button class="btn-ghost" id="bOut">Sign out</button>
+    </div>
+  </div>
+
+  <div class="actionbar">
+    <span class="st-chip" id="stChip">New order</span>
+    <button id="bSave" class="a-primary" hidden>Save Draft</button>
+    <button id="bSubmit" class="a-success" hidden>Submit…</button>
+    <button id="bReview" class="a-warn" hidden>Pass Review</button>
+    <button id="bApprove" class="a-success" hidden>Approve…</button>
+    <button id="bReject" class="a-danger" hidden>Reject</button>
+    <button id="bForceReg" class="a-purple" hidden>Send to Regulatory</button>
+    <span class="hint" id="stHint"></span>
+    <span class="live-line" style="margin-left:auto"><span id="liveAt"></span><button id="bRefresh" title="Check for changes now" style="background:#fff;color:var(--text);border-color:var(--border-strong)">↻</button></span>
+    <button id="bAddRow" class="a-plain" hidden>+ Add Row</button>
+  </div>
+
+  <div class="banner info-b" id="changedBanner" hidden><span class="grow" id="changedText">This order was changed by someone else.</span><button id="bReload">Reload</button></div>
+  <div class="banner note-b" id="noteBanner" hidden><span class="grow" id="noteText"></span><button id="bAck" hidden>Acknowledge</button></div>
+
+  <div class="advisory" id="advisory" hidden>
+    <div class="adv-h">Notes for the Director Finance <span>(visible to the Director Finance only)</span></div>
+    <div id="advList"></div>
+    <div class="adv-add" id="advAdd" hidden><input type="text" id="advText" maxlength="1000" placeholder="Add a note for the Director Finance (optional)" autocomplete="off"><button id="advBtn" class="a-primary">Add note</button></div>
+  </div>
+
+  <div class="empty" id="loadingHint">Loading…</div>
+
+  <div class="sheet-body" id="sheetBody">
+    <div class="hdr-grid">
+      <div class="f wide"><label>Supplier</label><input type="text" id="supplier"></div>
+      <div class="f"><label>Date</label><input type="date" id="orderDate"></div>
+      <div class="f"><label>Month</label><input type="text" id="month"></div>
+      <div class="f"><label>Order Ref No</label><input type="text" id="orderRef"></div>
+      <div class="f"><label>INCO Terms</label><select id="incoTerm"><option>CIF</option><option>FOB</option><option>CIP</option><option>CFR</option><option>EXW</option><option>CPT</option><option>FCA</option></select></div>
+      <div class="f"><label>Currency</label><select id="currency"><option>USD</option><option>EUR</option><option>GBP</option><option>LKR</option><option>INR</option><option>CNY</option><option>JPY</option><option>AUD</option><option>SGD</option><option>AED</option></select></div>
+      <div class="f"><label>Payment Method</label><select id="paymentMethod"><option>T/T</option><option>L/C</option></select></div>
+      <div class="f" id="ttDaysWrap" style="display:none"><label>Credit Days</label><input type="number" id="ttDays" min="0" step="1"></div>
+      <div class="f"><label>Shipping Method</label><select id="shippingMethod"><option>Air freight</option><option>Sea freight</option></select></div>
+      <div class="f"><label>Market</label><select id="market"><option>Tender Market</option><option>Private Market</option></select></div>
+    </div>
+
+    <div class="table-wrap">
+      <table id="productTable">
+        <thead><tr>
+          <th class="c-code">Product Code</th>
+          <th class="c-desc">Description</th>
+          <th class="c-packs">Packs</th>
+          <th class="c-price" id="priceTh">CIF</th>
+          <th class="c-ship ship-col" id="shipTh">Shipping</th>
+          <th class="c-onhand" id="onHandTh">On Hand Balance</th>
+          <th class="c-sdq">Shipment Due Qty</th>
+          <th class="c-qty">Quantity</th>
+          <th class="c-total" id="totalTh">Total</th>
+          <th class="c-ams">AMS</th>
+          <th class="c-dur">Stock Duration</th>
+          <th class="c-free">Free Goods (QTY)</th>
+          <th class="c-urg">Shipment / Urgency</th>
+          <th class="c-eta">ETA</th>
+          <th class="c-del"></th>
+        </tr></thead>
+        <tbody id="productBody"></tbody>
+      </table>
+    </div>
+    <div class="info" id="amsInfo"></div>
+    <div class="info" id="stkInfo"></div>
+
+    <div class="notes-row"><label for="notes">Notes</label><input type="text" id="notes" autocomplete="off"></div>
+
+    <div class="seal" id="sealBox" style="display:none">
+      <div class="seal-title">GS HEALTH - REGULATORY CIRCULATION FOR ORDER PROCESSING</div>
+      <table class="seal-t">
+        <tr><th>Registration Status</th><th>IMPORT LICENSE STATUS</th></tr>
+        <tr><td class="seal-sig" id="sealRegSig"></td><td class="seal-sig" id="sealImpSig"></td></tr>
+        <tr><td><b id="sealRegWho"></b> <span id="sealRegAt"></span> <i id="sealRegNote"></i></td><td><b id="sealImpWho"></b> <span id="sealImpAt"></span> <i id="sealImpNote"></i></td></tr>
+      </table>
+    </div>
+
+    <div class="bottom">
+      <div class="signs">
+        <div class="sign"><div class="t">Prepared By</div><div class="sig-box" id="sigPrep"><span class="sig-ph">signed automatically</span></div><div class="n"><span id="sigPrepN"></span> <span style="color:var(--muted)" id="sigPrepD"></span></div></div>
+        <div class="sign"><div class="t">Reviewed By</div><div class="sig-box" id="sigRev"><span class="sig-ph">—</span></div><div class="n"><span id="sigRevN"></span> <span style="color:var(--muted)" id="sigRevD"></span></div></div>
+        <div class="sign"><div class="t">Approved By</div><div class="sig-box" id="sigApp"><span class="sig-ph">—</span></div><div class="n"><span id="sigAppN"></span> <span style="color:var(--muted)" id="sigAppD"></span></div></div>
+      </div>
+      <div class="total-block">
+        <span class="label" id="totalLabel">Total Order Value</span>
+        <span class="value" id="totalOrderValue">0.00</span>
+      </div>
+    </div>
+    <div class="appr-note-print" id="apprNotePrint"></div>
+  </div>
+</div>
+
+<!-- Products modal -->
+<div class="modal-backdrop" id="pmModal">
+  <div class="modal">
+    <div class="mhead"><h2>Update Products</h2><button class="mx" data-close>×</button></div>
+    <div class="mbody">
+      <div class="field"><label>Search product</label><input id="pmSearch" autocomplete="off" placeholder="Type to search or leave empty for new"></div>
+      <div id="pmList" style="max-height:200px;overflow-y:auto;border:1px solid var(--border);border-radius:6px;display:none"></div>
+      <div class="field"><label>Product Code</label><input id="pmCode"></div>
+      <div class="field"><label>Description</label><input id="pmDesc"></div>
+      <div class="field"><label>Packs</label><input id="pmPacks"></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn-primary" id="pmUpdateBtn" style="background:var(--primary);color:#fff" disabled>Update Record</button>
+        <button class="btn-primary" id="pmAddBtn" style="background:var(--success);color:#fff">Add as New</button>
+        <button class="btn-ghost" id="pmClearBtn" style="background:#fff;color:var(--text);border-color:var(--border-strong)">Clear</button>
+              </div>
+      <div class="pm-msg" id="pmMsg"></div>
+    </div>
+  </div>
+</div>
+
+<!-- AMS modal -->
+<div class="modal-backdrop" id="amsModal">
+  <div class="modal">
+    <div class="mhead"><h2>Upload AMS</h2><button class="mx" data-close>×</button></div>
+    <div class="mbody">
+      <p style="font-size:12px;color:var(--muted);margin:0">Excel/CSV: <b>Part No</b> then three <b>&lt;Month&gt;_Invoiced Quantity</b> columns. Average is computed server-side.</p>
+      <input type="file" id="amsFile" accept=".xlsx,.xls,.csv">
+      <div class="pm-msg" id="amsMsg"></div>
+      <div style="font-size:12px;color:var(--muted)" id="amsStatus"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Stock modal -->
+<div class="modal-backdrop" id="stkModal">
+  <div class="modal">
+    <div class="mhead"><h2>Upload Stock</h2><button class="mx" data-close>×</button></div>
+    <div class="mbody">
+      <p style="font-size:12px;color:var(--muted);margin:0">Excel/CSV: <b>Row Labels</b> (product code) and <b>Sum of Available Qty</b>. Previous stock is fully replaced.</p>
+      <input type="file" id="stkFile" accept=".xlsx,.xls,.csv">
+      <div class="pm-msg" id="stkMsg"></div>
+      <div style="font-size:12px;color:var(--muted)" id="stkStatus"></div>
+    </div>
+  </div>
+</div>
+
+
+<script type="module" src="/src/pages/order/main.ts"></script>
+</body>
+</html>

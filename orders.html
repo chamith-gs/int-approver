@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Internal Purchase Orders</title>
+</head>
+<body>
+<div class="sheet">
+  <div class="sheet-header">
+    <div>
+      <h1>Internal Purchase Orders</h1>
+      <div class="subtitle" id="whoChip">Loading…</div>
+    </div>
+    <div class="toolbar">
+      <button class="btn-ghost" id="bBack">← Apps</button>
+      <button class="btn-primary" id="bNew" hidden>+ New order</button>
+      <button class="btn-ghost" id="bSig">👤 Profile</button>
+      <button class="btn-ghost" id="bOut">Sign out</button>
+    </div>
+  </div>
+
+  <div class="orders-panel">
+    <div class="orders-top">
+      <div class="tabs" id="ordTabs" role="tablist"></div>
+      <div class="searchbar">
+        <input type="search" id="ordSearch" placeholder="Search ref / supplier / product / #id" autocomplete="off">
+        <label>From <input type="date" id="ordFrom"></label>
+        <label>To <input type="date" id="ordTo"></label>
+      </div>
+    </div>
+    <div class="list" id="ordList" aria-live="polite"></div>
+    <div class="pager">
+      <span id="pgInfo"></span>
+      <button id="pgPrev">‹ Prev</button><span id="pgNum"></span><button id="pgNext">Next ›</button>
+      <label>Rows <select id="pgSize"><option>10</option><option>20</option><option>50</option></select></label>
+      <span class="sp"></span>
+      <span class="live-line"><span id="liveAt"></span><button id="bRefresh" title="Refresh now">↻ Refresh</button></span>
+    </div>
+  </div>
+</div>
+<script type="module" src="/src/pages/orders/main.ts"></script>
+</body>
+</html>
