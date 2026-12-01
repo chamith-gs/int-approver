@@ -122,11 +122,11 @@ async function processSig(f: File): Promise<string> {
   const url = URL.createObjectURL(new Blob([buf], { type: 'image/png' }))
   const img = await new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Could not read the image.')); i.src = url })
   URL.revokeObjectURL(url)
-  const k = Math.min(1, 600 / img.width, 200 / img.height)
+  const k = Math.min(1, 300 / img.width, 100 / img.height)
   const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k))
   c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height)
   const d = c.toDataURL('image/png')
-  if (d.length > 280000) throw new Error('The signature image is too detailed. Use a simpler PNG.')
+  if (d.length > 100000) throw new Error('The signature image is too detailed. Use a simpler PNG.')
   return d
 }
 

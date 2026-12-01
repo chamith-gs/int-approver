@@ -80,6 +80,9 @@ export const Api = {
   orders: (page: number, size: PageSize, f: ListQuery = {}) =>
     api<OrdersPage>('/orders' + qs({ app_id: APP_ID, page, page_size: size, ...f })),
   counts: (f: Pick<ListQuery, 'q' | 'from' | 'to'> = {}) => api<Counts>('/orders/counts' + qs({ app_id: APP_ID, ...f })),
+  archivePreview: (before: string) => api<{ count: number; oldest: string | null; before: string }>('/archive/preview' + qs({ before })),
+  archivePage: (before: string, after_id: number) => api<{ orders: unknown[]; next_after_id: number | null }>('/archive/page' + qs({ before, after_id })),
+  archiveDelete: (before: string, expected_count: number) => api<{ deleted: number }>('/archive/delete', 'POST', { before, expected_count, confirm: 'DELETE' }),
   exportOrders: (p: ExportParams) => api<ExportPage>('/exports/orders' + qs({ ...p })),
   order: (id: number | string) => api<{ order: OrderFull }>('/orders/' + id).then(r => r.order),
   create: (d: OrderSave) => api<{ id: number }>('/orders', 'POST', d),

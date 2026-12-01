@@ -18,3 +18,9 @@
 .ex-files a { display:inline-block; padding:7px 12px; border:1px solid #2563eb; color:#1d4ed8; border-radius:6px; text-decoration:none; font-size:13px; width:fit-content; }
 .ex-btn { background:#2563eb; color:#fff; border:1px solid #2563eb; border-radius:8px; padding:9px 18px; font:inherit; font-weight:700; font-size:13px; cursor:pointer; }
 .ex-btn.alt { background:#fff; color:#374151; border-color:#b8c2cf; }
+
+.ex-archive { margin-top:28px; padding-top:16px; border-top:2px solid #e5e7eb; }
+.ex-archive h2 { margin:0 0 6px; font-size:14px; text-transform:uppercase; letter-spacing:.06em; } .ex-archive h2 span { font-weight:400; color:var(--muted); text-transform:none; }
+.ar-l { display:flex; align-items:center; gap:8px; font-size:12px; font-weight:600; color:var(--muted); } .ar-l input { padding:6px 8px; border:1px solid #b8c2cf; border-radius:6px; font:inherit; }
+.ex-btn.danger { background:#fff; color:#b91c1c; border-color:#dc2626; }
+.ex-archive .ex-actions { flex-wrap:wrap; align-items:center; margin:8px 0; }

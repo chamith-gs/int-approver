@@ -2,7 +2,7 @@ import '../../styles/exports.css'
 import { Api, ApiError } from '../../api.ts'
 import { goHome, logout, ss, startIdleWatch } from '../../auth.ts'
 import { pushUnsubscribe } from '../../notifications.ts'
-import { $, debounce, openProfile, roleLabel, toast } from '../../ui.ts'
+import { $, confirmDialog, debounce, openProfile, promptDialog, roleLabel, toast } from '../../ui.ts'
 import type { ExportItemRow, ExportOrderRow, ExportParams, ExportPrintOrder, User } from '../../types.ts'
 import type { Meta } from './xlsx.ts'
 
@@ -105,6 +105,41 @@ async function run() {
   }
 }
 
+/* ---------- archive (super admin) ---------- */
+let arCount = 0, arBefore = '', arDownloaded = false
+const arMsg = (t: string, k = '') => { const m = el('arMsg'); m.textContent = t; m.className = 'ex-msg ' + k }
+async function arCheck() {
+  arBefore = el<HTMLInputElement>('arBefore').value; arDownloaded = false
+  el<HTMLButtonElement>('arDl').disabled = true; el<HTMLButtonElement>('arDel').disabled = true; arMsg('')
+  try {
+    const r = await Api.archivePreview(arBefore); arCount = r.count
+    el('arCount').textContent = r.count ? `${r.count.toLocaleString()} order${r.count === 1 ? '' : 's'} before ${r.before} (oldest ${r.oldest}).` : 'No eligible orders before that date.'
+    el<HTMLButtonElement>('arDl').disabled = !r.count
+  } catch (e) { el('arCount').textContent = (e as Error).message }
+}
+async function arDownload() {
+  const dl = el<HTMLButtonElement>('arDl'); dl.disabled = true
+  try {
+    const all: unknown[] = []; let after = 0
+    for (;;) {
+      const p = await Api.archivePage(arBefore, after); all.push(...p.orders); arMsg(`Downloading… ${all.length} / ${arCount}`)
+      if (!p.next_after_id) break; after = p.next_after_id
+    }
+    if (all.length !== arCount) { arMsg(`Downloaded ${all.length} but expected ${arCount}. Run Check again.`, 'err'); return }
+    const blob = new Blob([JSON.stringify({ exported_at: new Date().toISOString(), before: arBefore, count: all.length, orders: all })], { type: 'application/json' })
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `orders-archive-before-${arBefore}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000)
+    arDownloaded = true; el<HTMLButtonElement>('arDel').disabled = false
+    arMsg(`Saved ${all.length} orders. Keep the file safe, then you can delete them from the database.`, 'ok')
+  } catch (e) { arMsg((e as Error).message, 'err') } finally { dl.disabled = false }
+}
+async function arDelete() {
+  if (!arDownloaded) return
+  if (!(await confirmDialog('Delete archived orders', `${arCount} orders dated before ${arBefore} will be permanently removed from the database. This cannot be undone. Have you saved the downloaded file?`, 'Continue', true))) return
+  const t = await promptDialog('Confirm deletion', 'Type DELETE to confirm', { required: true, okLabel: 'Delete', danger: true }); if (t !== 'DELETE') return arMsg('Not deleted: the word DELETE was not typed.', 'err')
+  try { const r = await Api.archiveDelete(arBefore, arCount); arMsg(`Deleted ${r.deleted} orders.`, 'ok'); arDownloaded = false; el<HTMLButtonElement>('arDel').disabled = true; await arCheck() }
+  catch (e) { arMsg((e as Error).message, 'err') }
+}
+
 async function boot() {
   const m = await Api.me(); me = m.user
   if (m.user.must_change_password || !EXPORT_ROLES.includes(me.role)) return goHome()
@@ -119,6 +154,11 @@ async function boot() {
   el('bBack').onclick = goHome
   el('bOut').onclick = () => { void pushUnsubscribe().finally(() => logout()) }
   el('bProfile').onclick = () => openProfile({ me, onSaved: u => { el('who').textContent = `${u.name} · ${roleLabel(u.role)}` } })
+  if (me.role === 'super_admin') {
+    el('arBox').hidden = false
+    const d = new Date(); d.setFullYear(d.getFullYear() - 2); el<HTMLInputElement>('arBefore').value = d.toLocaleDateString('en-CA')
+    el('arCheck').onclick = () => void arCheck(); el('arDl').onclick = () => void arDownload(); el('arDel').onclick = () => void arDelete()
+  }
   await refreshCount()
 }
 

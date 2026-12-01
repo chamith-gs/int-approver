@@ -46,3 +46,8 @@ tr.rm td { text-decoration:line-through; color:#7b8794; }
 .so-t { font-size:9px; font-weight:700; text-transform:uppercase; color:var(--muted); }
 .so-b { height:48px; display:flex; align-items:center; } .so-b img { max-height:44px; max-width:100%; mix-blend-mode:multiply; }
 .so-n { font-size:11px; font-weight:600; }
+
+.items-wrap { overflow-x:auto; }
+.reg-notes { align-self:flex-start; }
+@media (max-width:700px) { table.items { min-width:760px; } .sign-box { width:100%; } .so { width:100%; } }
+@media print { .items-wrap { overflow:visible; } table.items { min-width:0; } }

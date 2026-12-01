@@ -113,10 +113,10 @@ function renderDetail() {
   $('detail').innerHTML = `
     <div style="margin-bottom:8px"><b>Order #${o.id}</b> <span class="pill ${seals(o) === 2 ? '' : seals(o) ? 'blue' : 'warn'}">${seals(o)}/2 seals</span> <span class="hint">${esc(o.status.replace(/_/g, ' '))}</span></div>
     <div class="grid">${head.map(([l, v, w]) => `<div class="f ${w ? 'wide' : ''}"><label>${l}</label>${fmt(v) || '&nbsp;'}</div>`).join('')}</div>
-    <table class="items"><thead><tr>${mk ? '<th style="width:4%" title="Does not meet requirements">✓</th>' : ''}<th style="width:9%">Code</th><th style="width:20%">Description</th><th style="width:7%">Packs</th><th style="width:8%">Price</th>${ship ? '<th style="width:7%">Shipping</th>' : ''}<th style="width:8%">Qty</th><th style="width:9%">Total</th><th style="width:7%">AMS</th><th style="width:9%">Free goods</th><th style="width:8%">Urgency</th><th style="width:8%">ETA</th></tr></thead><tbody>
+    <div class="items-wrap"><table class="items"><thead><tr>${mk ? '<th style="width:4%" title="Does not meet requirements">✓</th>' : ''}<th style="width:9%">Code</th><th style="width:20%">Description</th><th style="width:7%">Packs</th><th style="width:8%">Price</th>${ship ? '<th style="width:7%">Shipping</th>' : ''}<th style="width:8%">Qty</th><th style="width:9%">Total</th><th style="width:7%">AMS</th><th style="width:9%">Free goods</th><th style="width:8%">Urgency</th><th style="width:8%">ETA</th></tr></thead><tbody>
     ${live.map(i => { const no = mk ? nos.get(i.id as number) : i.reg_flag_no
       return `<tr class="${i.removed ? 'rm' : ''}">${mk ? `<td><input type="checkbox" class="mk" data-item="${i.id}" ${marks.has(i.id as number) ? 'checked' : ''} aria-label="Does not meet requirements"></td>` : ''}<td>${no ? `<b class="flag-mark">*${no}</b> ` : ''}${fmt(i.product_code)}</td><td>${fmt(i.description)}</td><td>${fmt(i.packs)}</td><td class="n">${numFmt(i.price)}</td>${ship ? `<td class="n">${numFmt(i.shipping)}</td>` : ''}<td class="n">${numFmt(i.quantity)}</td><td class="n">${numFmt(i.total)}</td><td class="n">${numFmt(i.ams)}</td><td>${fmt(i.free_goods)}</td><td>${fmt(i.urgency)}</td><td>${fmt(i.eta)}</td></tr>` }).join('')}
-    </tbody></table>
+    </tbody></table></div>
     <div class="notes"><b style="font-size:9px;text-transform:uppercase;color:var(--muted)">Notes</b> ${fmt(o.notes)}</div>
     <div class="stamp-row" style="margin-top:12px">${stampHtml(o)}${mk ? markBox(o, nos) : regNotesHtml(o)}<div class="sign-panel">${signBox(o, 'reg')}${signBox(o, 'imp')}</div></div>
     ${signOff(o)}

@@ -24,7 +24,7 @@
       <label>Order date from <input type="date" id="exFrom"></label>
       <label>Order date to <input type="date" id="exTo"></label>
       <label>Status
-        <select id="exStatus"><option value="">All (except drafts)</option><option value="pending_regulatory">Regulatory</option><option value="in_review">In review</option><option value="pending_approval">Pending approval</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select></label>
+        <select id="exStatus"><option value="">All (except drafts)</option><option value="pending_regulatory">Regulatory</option><option value="in_review">In review</option><option value="pending_approval">Pending approval</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="regulatory_returned">Returned from Regulatory</option><option value="cancelled">Cancelled</option></select></label>
       <label>Order ref contains <input type="text" id="exRef" maxlength="60" placeholder="optional"></label>
     </div>
     <div class="ex-kinds">
@@ -39,6 +39,14 @@
     <div class="ex-progress" id="exProg" hidden><div id="exBar"></div></div>
     <div class="ex-msg" id="exMsg" aria-live="polite"></div>
     <div class="ex-files" id="exFiles"></div>
+    <div class="ex-archive" id="arBox" hidden>
+      <h2>Archive old orders <span>(super admin)</span></h2>
+      <p class="ex-lead">Approved, rejected and cancelled orders older than one year can be saved to a file and then removed from the database to free space. Download first; deleting is only offered after the download finishes.</p>
+      <div class="ex-actions"><label class="ar-l">Orders dated before <input type="date" id="arBefore"></label><button class="ex-btn alt" id="arCheck">Check</button></div>
+      <div class="ex-count" id="arCount"></div>
+      <div class="ex-actions"><button class="ex-btn" id="arDl" disabled>Download archive (.json)</button><button class="ex-btn danger" id="arDel" disabled>Delete these orders from the database…</button></div>
+      <div class="ex-msg" id="arMsg" aria-live="polite"></div>
+    </div>
   </div>
 </div>
 <script type="module" src="/src/pages/exports/main.ts"></script>
