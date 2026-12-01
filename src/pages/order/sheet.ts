@@ -87,7 +87,7 @@ export function recalcRow(tr: HTMLTableRowElement) {
 }
 export function recalcTotal() {
   let sum = 0
-  qsa('#productBody .total-cell').forEach(td => { const v = parseFloat(td.textContent || ''); if (Number.isFinite(v)) sum += v })
+  qsa('#productBody tr:not(.removed) .total-cell').forEach(td => { const v = parseFloat(td.textContent || ''); if (Number.isFinite(v)) sum += v })
   $('totalOrderValue').textContent = fmt2(sum)
 }
 
@@ -150,10 +150,11 @@ window.addEventListener('scroll', () => { if (acList.style.display === 'block') 
 
 /* ---------- read / write the whole sheet ---------- */
 export function collect(): OrderSave {
-  const items: OrderItem[] = qsa<HTMLTableRowElement>('#productBody tr').map(tr => {
+  const items: OrderItem[] = qsa<HTMLTableRowElement>('#productBody tr:not(.removed)').map(tr => {
     const sel = cellEl<HTMLSelectElement>(tr, '.shipment-input').value
     const v = (s: string) => (cellEl(tr, s) as HTMLInputElement).value
     return {
+      id: tr.dataset.id ? Number(tr.dataset.id) : undefined,     // existing rows keep their id, so Regulatory's flags stay attached
       product_code: v('.code-input').trim(), description: v('.desc-input').trim(), packs: v('.packs-input'),
       price: nz(v('.cif-input')), shipping: hasShipping() ? nz(v('.ship-input')) : null, on_hand: nz(v('.onhand-input')),
       sdq: nz(v('.sdq-input')), quantity: nz(v('.qty-input')), total: nz(cellEl(tr, '.total-cell').textContent),
@@ -188,6 +189,17 @@ export function fill(o: Partial<OrderFull>) {
       set('.cif-input', it.price); set('.ship-input', it.shipping); set('.onhand-input', it.on_hand); set('.sdq-input', it.sdq); set('.qty-input', it.quantity)
       set('.ams-input', it.ams); set('.free-goods-input', it.free_goods); set('.eta-input', it.eta)
       tr.querySelectorAll('textarea').forEach(autoGrow)
+      if (it.id) tr.dataset.id = String(it.id)
+      if (it.reg_flag_no) {                                           // flagged by Regulatory: red *n, and the row cannot be deleted
+        cellEl<HTMLElement>(tr, '.c-code').insertAdjacentHTML('afterbegin', `<span class="flag-mark" title="Flagged by Regulatory">*${it.reg_flag_no}</span>`)
+        cellEl<HTMLElement>(tr, '.del-btn').style.visibility = 'hidden'
+      }
+      if (it.removed) {                                               // removed by the preparer after the flag: kept for the record, struck through, not counted or printed
+        tr.classList.add('removed')
+        tr.querySelectorAll<HTMLInputElement>('input, textarea, select, button').forEach(x => { x.disabled = true })
+        cellEl<HTMLElement>(tr, '.c-code').insertAdjacentHTML('beforeend', '<span class="rm-tag">removed</span>')
+        cellEl<HTMLElement>(tr, '.total-cell').textContent = '—'
+      }
       const sel = cellEl<HTMLSelectElement>(tr, '.shipment-input'), u = it.urgency || ''
       if ([...sel.options].some(op => op.value === u)) sel.value = u
       else if (u) { sel.value = '__date__'; const d = cellEl(tr, '.shipment-date'); d.style.display = 'block'; d.value = u }
@@ -215,7 +227,7 @@ export function exportCSV() {
   if (ship) head.push(`Shipping (${cur})`)
   head.push('On Hand', 'SDQ', 'Qty', $('totalTh').textContent || '', 'AMS', 'Stock Duration', 'Free Goods', 'Urgency', 'ETA')
   rows.push(head)
-  qsa<HTMLTableRowElement>('#productBody tr').forEach(tr => {
+  qsa<HTMLTableRowElement>('#productBody tr:not(.removed)').forEach(tr => {
     const sel = cellEl<HTMLSelectElement>(tr, '.shipment-input').value
     const g = (s: string) => (cellEl(tr, s) as HTMLInputElement).value
     const urg = sel === '__date__' ? g('.shipment-date') : sel

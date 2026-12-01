@@ -3,13 +3,14 @@ import { Api, ApiError } from '../../api.ts'
 import { goHome, logout, ss, startIdleWatch } from '../../auth.ts'
 import { LIVE_MS } from '../../config.ts'
 import { startLive } from '../../live.ts'
-import { stampHtml } from '../../stamp.ts'
+import { regNotesHtml, stampHtml } from '../../stamp.ts'
 import { pushUnsubscribe, startNotifications } from '../../notifications.ts'
-import { $, confirmDialog, debounce, esc, openProfile, qsa, roleLabel, toast } from '../../ui.ts'
-import type { Counts, OrderFull, OrderRow, PageSize, RegTab, User } from '../../types.ts'
+import { $, confirmDialog, debounce, esc, openProfile, promptDialog, qsa, roleLabel, toast } from '../../ui.ts'
+import type { Counts, FlagInput, OrderFull, OrderRow, PageSize, RegTab, User } from '../../types.ts'
 
 const TABS: { key: RegTab; label: string }[] = [
   { key: 'pending', label: 'Pending' }, { key: 'pending_import', label: 'Pending Import' }, { key: 'pending_registration', label: 'Pending Registration' },
+  { key: 'returned', label: 'Returned to user' }, { key: 'actioned', label: 'User actioned' },
   { key: 'approved', label: 'Approved' }, { key: 'rejected', label: 'Rejected' },
 ]
 const NEEDS_ACTION: RegTab[] = ['pending', 'pending_import', 'pending_registration']
@@ -18,6 +19,12 @@ let me: User, cur: OrderFull | null = null, baseline = ''
 let tab: RegTab = 'pending', page = 1, size: PageSize = 10, query = '', from = '', to = ''
 let rows: OrderRow[] = [], total = 0, totalPages = 1, counts: Counts | null = null
 let seq = 0
+/* the marks being edited: product row id -> note. Kept outside the DOM so a live refresh can never lose them. */
+let marks = new Map<number, string>(), marksDirty = false
+const loadMarks = (o: OrderFull) => { marks = new Map(o.items.filter(i => i.reg_flag_no && !i.removed).map(i => [i.id as number, i.reg_flag_note || ''])); marksDirty = false }
+const canMark = (o: OrderFull) => canSign() && o.status === 'pending_regulatory'
+/** *n numbers by sheet order among the ticked rows */
+const markNo = (o: OrderFull) => { const m = new Map<number, number>(); let n = 0; for (const i of o.items) if (!i.removed && marks.has(i.id as number)) m.set(i.id as number, ++n); return m }
 const input = (id: string) => $<HTMLInputElement>(id)
 const canSign = () => me.role === 'regulatory'             // super admin can look but not seal
 const fmt = (v: unknown) => (v === null || v === undefined || v === '') ? '' : esc(v)
@@ -49,6 +56,8 @@ function renderList() {
   $('list').innerHTML = shown.length ? shown.map(o => {
     const n = seals(o)
     const pill = o.status === 'rejected' ? '<span class="pill off">rejected</span>'
+      : o.status === 'cancelled' ? '<span class="pill off">cancelled</span>'
+      : o.status === 'regulatory_returned' ? '<span class="pill warn">with preparer</span>'
       : n === 2 ? '<span class="pill">2/2 seals</span>'
       : o.status === 'pending_regulatory' ? `<span class="pill ${n ? 'blue' : 'warn'}">${n ? n + '/2 seals' : 'awaiting seals'}</span>` : `<span class="pill">${n}/2 seals</span>`
     return `<div class="reg-row ${cur && cur.id === o.id ? 'sel' : ''}" data-id="${o.id}"><b>#${o.id}</b>
@@ -76,31 +85,42 @@ function signBox(o: OrderFull, slot: 'reg' | 'imp'): string {
     <input type="text" maxlength="200" placeholder="Note (optional, one line)" data-note="${slot}" ${blocked ? 'disabled' : ''}>
     <button data-sign="${slot}" class="btn ok" ${blocked ? 'disabled title="The same person cannot sign both slots"' : ''}>${blocked ? 'You signed the other slot' : 'Sign'}</button></div>`
 }
+/** the red box: one mandatory note per ticked product, in sheet order */
+function markBox(o: OrderFull, nos: Map<number, number>): string {
+  const rows = o.items.filter(i => nos.has(i.id as number))
+  if (!rows.length) return '<div class="reg-notes empty-n"><div class="rn-h">Regulatory notes</div><div class="rn-t" style="font-weight:400">No products marked. If nothing is marked, the order goes on to the reviewer after both seals.</div></div>'
+  return `<div class="reg-notes"><div class="rn-h">Regulatory notes</div>${rows.map(i => `<div class="rn"><b class="rn-no">*${nos.get(i.id as number)}</b><div style="flex:1"><div class="rn-p">${fmt(i.product_code)}${i.description ? ' · ' + fmt(i.description) : ''}</div>
+    <textarea class="mk-note" data-item="${i.id}" rows="2" maxlength="500" placeholder="Required — e.g. registration expires 30 Jun, before the ETA">${esc(marks.get(i.id as number) || '')}</textarea></div></div>`).join('')}</div>`
+}
 function renderDetail() {
   const o = cur
   if (!o) { $('detail').innerHTML = '<div class="empty">Select an order above.</div>'; return }
   const keep: Record<string, string> = {}
   qsa<HTMLInputElement>('[data-note]').forEach(i => { keep[i.dataset.note || ''] = i.value })
+  const mk = canMark(o), nos = markNo(o)
+  const live = o.items.filter(i => !i.removed || i.reg_flag_no)
   const ship = o.items.some(i => i.shipping != null)
   const head: [string, unknown, boolean?][] = [['Supplier', o.supplier, true], ['Date', o.order_date], ['Month', o.month], ['Order Ref', o.order_ref], ['INCO', o.inco_term], ['Currency', o.currency],
     ['Payment', (o.payment_method || '') + (o.credit_days ? ' · ' + o.credit_days + ' days' : '')], ['Shipping', o.shipping_method], ['Market', o.market], ['Prepared by', o.created_by_name], ['Reviewer', o.reviewer_assigned_name]]
   $('detail').innerHTML = `
     <div style="margin-bottom:8px"><b>Order #${o.id}</b> <span class="pill ${seals(o) === 2 ? '' : seals(o) ? 'blue' : 'warn'}">${seals(o)}/2 seals</span> <span class="hint">${esc(o.status.replace(/_/g, ' '))}</span></div>
     <div class="grid">${head.map(([l, v, w]) => `<div class="f ${w ? 'wide' : ''}"><label>${l}</label>${fmt(v) || '&nbsp;'}</div>`).join('')}</div>
-    <table class="items"><thead><tr><th style="width:9%">Code</th><th style="width:20%">Description</th><th style="width:7%">Packs</th><th style="width:8%">Price</th>${ship ? '<th style="width:7%">Shipping</th>' : ''}<th style="width:8%">Qty</th><th style="width:9%">Total</th><th style="width:7%">AMS</th><th style="width:9%">Free goods</th><th style="width:8%">Urgency</th><th style="width:8%">ETA</th></tr></thead><tbody>
-    ${o.items.map(i => `<tr><td>${fmt(i.product_code)}</td><td>${fmt(i.description)}</td><td>${fmt(i.packs)}</td><td class="n">${numFmt(i.price)}</td>${ship ? `<td class="n">${numFmt(i.shipping)}</td>` : ''}<td class="n">${numFmt(i.quantity)}</td><td class="n">${numFmt(i.total)}</td><td class="n">${numFmt(i.ams)}</td><td>${fmt(i.free_goods)}</td><td>${fmt(i.urgency)}</td><td>${fmt(i.eta)}</td></tr>`).join('')}
+    <table class="items"><thead><tr>${mk ? '<th style="width:4%" title="Does not meet requirements">✓</th>' : ''}<th style="width:9%">Code</th><th style="width:20%">Description</th><th style="width:7%">Packs</th><th style="width:8%">Price</th>${ship ? '<th style="width:7%">Shipping</th>' : ''}<th style="width:8%">Qty</th><th style="width:9%">Total</th><th style="width:7%">AMS</th><th style="width:9%">Free goods</th><th style="width:8%">Urgency</th><th style="width:8%">ETA</th></tr></thead><tbody>
+    ${live.map(i => { const no = mk ? nos.get(i.id as number) : i.reg_flag_no
+      return `<tr class="${i.removed ? 'rm' : ''}">${mk ? `<td><input type="checkbox" class="mk" data-item="${i.id}" ${marks.has(i.id as number) ? 'checked' : ''} aria-label="Does not meet requirements"></td>` : ''}<td>${no ? `<b class="flag-mark">*${no}</b> ` : ''}${fmt(i.product_code)}</td><td>${fmt(i.description)}</td><td>${fmt(i.packs)}</td><td class="n">${numFmt(i.price)}</td>${ship ? `<td class="n">${numFmt(i.shipping)}</td>` : ''}<td class="n">${numFmt(i.quantity)}</td><td class="n">${numFmt(i.total)}</td><td class="n">${numFmt(i.ams)}</td><td>${fmt(i.free_goods)}</td><td>${fmt(i.urgency)}</td><td>${fmt(i.eta)}</td></tr>` }).join('')}
     </tbody></table>
     <div class="notes"><b style="font-size:9px;text-transform:uppercase;color:var(--muted)">Notes</b> ${fmt(o.notes)}</div>
-    <div class="stamp-row" style="margin-top:12px">${stampHtml(o)}<div class="sign-panel">${signBox(o, 'reg')}${signBox(o, 'imp')}</div></div>
+    <div class="stamp-row" style="margin-top:12px">${stampHtml(o)}${mk ? markBox(o, nos) : regNotesHtml(o)}<div class="sign-panel">${signBox(o, 'reg')}${signBox(o, 'imp')}</div></div>
+    ${mk ? `<div class="mk-bar"><span class="hint">Tick every product that does not meet the requirements (missing registration or import licence). A note is required for each.</span><button class="btn" id="bSaveMarks" ${marksDirty ? '' : 'disabled'}>Save marks</button>${o.items.length ? '<button class="btn bad" id="bRejectAll">Reject whole order…</button>' : ''}</div>` : ''}
     ${o.status === 'pending_regulatory' ? (canSign() ? '<div class="sign-warn">⚠ Signing stamps your signature and the date on this order and is recorded against your employee number. Two different people must sign the two slots.</div>' : '<div class="sign-warn">View only. Only Regulatory users can sign.</div>') : ''}`
   qsa<HTMLInputElement>('[data-note]').forEach(i => { if (keep[i.dataset.note || '']) i.value = keep[i.dataset.note || ''] })
 }
 async function openOrder(id: number | string) {
   const o = await Api.order(id)
-  cur = o; baseline = fingerprint(o); $('changedBanner').hidden = true
+  cur = o; baseline = fingerprint(o); $('changedBanner').hidden = true; loadMarks(o)
   renderDetail(); renderList()
 }
-const noteTyped = () => qsa<HTMLInputElement>('[data-note]').some(i => i.value.trim())
+const noteTyped = () => marksDirty || qsa<HTMLInputElement>('[data-note]').some(i => i.value.trim())
 
 /* ---------- live: list, counts and the open order — never overwrites a note being typed ---------- */
 async function live() {
@@ -110,15 +130,39 @@ async function live() {
   try { o = await Api.order(cur.id) } catch { return }
   if (fingerprint(o) === baseline) return
   if (noteTyped()) { $('changedBanner').hidden = false; return }
-  cur = o; baseline = fingerprint(o); renderDetail(); renderList()
+  cur = o; baseline = fingerprint(o); loadMarks(o); renderDetail(); renderList()
   toast(`Order #${o.id} was updated`)
 }
 
+const flagInputs = (o: OrderFull): FlagInput[] => o.items.filter(i => !i.removed && marks.has(i.id as number)).map(i => ({ item_id: i.id as number, note: (marks.get(i.id as number) || '').trim() }))
+function marksValid(o: OrderFull): boolean {
+  const bad = flagInputs(o).find(f => !f.note)
+  if (bad) { toast('Every marked product needs a note.', true); document.querySelector<HTMLTextAreaElement>(`.mk-note[data-item="${bad.item_id}"]`)?.focus(); return false }
+  return true
+}
+async function saveMarks(): Promise<boolean> {
+  if (!cur || !canMark(cur)) return true
+  if (!marksValid(cur)) return false
+  try { await Api.regulatoryFlags(cur.id, flagInputs(cur)); marksDirty = false; const o = await Api.order(cur.id); cur = o; baseline = fingerprint(o); renderDetail(); return true }
+  catch (e) { toast((e as Error).message, true); return false }
+}
+async function rejectAll() {
+  if (!cur) return
+  const tpl = 'Regulatory approval is not required for any product on this order, so Regulatory cannot pass it. Please resubmit and choose "No" for regulatory approval.'
+  const reason = await promptDialog('Reject whole order', 'Reason (the preparer gets a new draft with this message)', { required: true, okLabel: 'Reject', danger: true, value: tpl, max: 500 })
+  if (!reason) return
+  try { const r = await Api.reject(cur.id, reason); toast(`Order #${cur.id} rejected. Draft #${r.draft_id} returned to the preparer.`); cur = null; marks.clear(); renderDetail(); await load() }
+  catch (e) { toast((e as Error).message, true) }
+}
 async function sign(slot: 'reg' | 'imp') {
   if (!cur) return
   if (!me.signature_image) return toast('Upload your PNG signature first (👤 Profile).', true)
   const note = (document.querySelector<HTMLInputElement>(`[data-note="${slot}"]`)?.value || '').trim()
-  if (!(await confirmDialog('Sign seal', `Sign the ${slot === 'reg' ? 'Registration Status' : 'Import License Status'} for order #${cur.id}?`, 'Sign'))) return
+  if (canMark(cur) && !marksValid(cur)) return
+  const nf = canMark(cur) ? flagInputs(cur).length : 0
+  const extra = nf ? ` ${nf} product${nf === 1 ? ' is' : 's are'} marked: once both seals are signed the order goes back to the preparer.` : ' No products are marked: after both seals the order moves on.'
+  if (!(await confirmDialog('Sign seal', `Sign the ${slot === 'reg' ? 'Registration Status' : 'Import License Status'} for order #${cur.id}?${canMark(cur) ? extra : ''}`, 'Sign'))) return
+  if (canMark(cur) && !(await saveMarks())) return
   try {
     const r = await Api.regulatorySign(cur.id, slot, note)
     toast(r.status === 'pending_regulatory' ? 'Signed. Waiting for the second regulatory signature.' : 'Both seals complete. The order has moved on.')
@@ -139,6 +183,19 @@ function wire() {
   input('regTo').addEventListener('change', () => { to = input('regTo').value; page = 1; void load() })
   $('bRefresh').onclick = () => void live().catch(e => toast((e as Error).message, true))
   $('list').addEventListener('click', e => { const r = (e.target as HTMLElement).closest<HTMLElement>('.reg-row'); if (r) openOrder(r.dataset.id!).then(() => window.scrollTo({ top: document.body.scrollHeight / 3, behavior: 'smooth' })).catch(err => toast((err as Error).message, true)) })
+  $('detail').addEventListener('change', e => {
+    const t = e.target as HTMLInputElement; if (!t.classList?.contains('mk') || !cur) return
+    const id = Number(t.dataset.item); if (t.checked) marks.set(id, marks.get(id) || ''); else marks.delete(id)
+    marksDirty = true; renderDetail(); if (t.checked) document.querySelector<HTMLTextAreaElement>(`.mk-note[data-item="${id}"]`)?.focus()
+  })
+  $('detail').addEventListener('input', e => {
+    const t = e.target as HTMLTextAreaElement; if (!t.classList?.contains('mk-note')) return
+    marks.set(Number(t.dataset.item), t.value); if (!marksDirty) { marksDirty = true; const b = document.getElementById('bSaveMarks') as HTMLButtonElement | null; if (b) b.disabled = false }
+  })
+  $('detail').addEventListener('click', e => { const el = e.target as HTMLElement
+    if (el.closest('#bSaveMarks')) void saveMarks().then(ok => { if (ok) toast('Marks saved') })
+    if (el.closest('#bRejectAll')) void rejectAll()
+  })
   $('detail').addEventListener('click', e => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-sign]'); if (b) void sign(b.dataset.sign as 'reg' | 'imp') })
   $('bReload').onclick = async () => { if (cur) try { await openOrder(cur.id) } catch (e) { toast((e as Error).message, true) } }
   $('bBack').onclick = goHome

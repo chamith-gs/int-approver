@@ -33,3 +33,10 @@
 .banner .grow { flex:1; } .banner button { background:#fff; border-color:currentColor; color:inherit; padding:4px 10px; }
 .panel-body { padding:12px 20px 0; background:#fbfcfe; border-bottom:1px solid var(--border); }
 .panel-body .list { max-height:none; }
+
+.flag-mark { color:#dc2626; }
+tr.rm td { text-decoration:line-through; color:#7b8794; }
+.stamp-row { display:flex; gap:12px; align-items:flex-start; flex-wrap:wrap; }
+.mk-note { width:100%; box-sizing:border-box; border:1px solid #fca5a5; border-radius:6px; padding:4px 6px; font:inherit; font-size:12px; color:#b91c1c; resize:vertical; }
+.mk-bar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:10px; } .mk-bar .hint { flex:1; font-size:12px; }
+.mk-bar .bad { background:#fff; color:#b91c1c; border:1px solid #dc2626; }

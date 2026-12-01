@@ -1,7 +1,7 @@
 import { API_BASE, APP_ID } from './config.ts'
 import { getToken, logout, goHome, recentToken, recentFresh } from './auth.ts'
 import type {
-  AmsResponse, Counts, ExportPage, ExportParams, LoginResponse, MeResponse, OrderFull, OrderSave, OrdersPage, Perm, Product, Reviewer,
+  AmsResponse, Counts, ExportPage, ExportParams, FlagInput, Resolution, LoginResponse, MeResponse, OrderFull, OrderSave, OrdersPage, Perm, Product, Reviewer,
   SessionResponse, StockResponse, ManagedUser, OrderStatus, RegTab, PageSize,
 } from './types.ts'
 
@@ -95,6 +95,9 @@ export const Api = {
   forceRegulatory: (id: number) => api(`/orders/${id}/force-regulatory`, 'PATCH', {}),
   regulatorySign: (id: number, slot: 'reg' | 'imp', note: string) =>
     api<{ status: OrderStatus }>(`/orders/${id}/regulatory-sign`, 'PATCH', { slot, note }),
+  regulatoryFlags: (id: number, flags: FlagInput[]) => api<{ id: number }>(`/orders/${id}/regulatory-flags`, 'PUT', { flags }),
+  resolveRegulatory: (id: number, resolutions: Resolution[]) => api<{ status: OrderStatus }>(`/orders/${id}/resolve-regulatory`, 'PATCH', { resolutions }),
+  cancel: (id: number, reason: string) => api<{ status: OrderStatus }>(`/orders/${id}/cancel`, 'PATCH', { reason }),
   ackNote: (id: number) => api(`/orders/${id}/ack-note`, 'PATCH', {}),
   addNote: (id: number, note: string) => api(`/orders/${id}/notes`, 'POST', { note }),
   notes: (id: number) => api<{ notes: import('./types.ts').OrderNote[] }>(`/orders/${id}/notes`).then(r => r.notes),

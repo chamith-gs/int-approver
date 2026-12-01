@@ -3,19 +3,23 @@ import { getToken, ss } from './auth.ts'
 import { VAPID_PUBLIC_KEY } from './config.ts'
 import { startLive } from './live.ts'
 import { REVIEWER_ROLES, toast } from './ui.ts'
-import type { OrderRow, OrderStatus, Perm, User } from './types.ts'
+import type { OrderRow, OrderStatus, Perm, RegTab, User } from './types.ts'
 
 /** Which statuses are "for me": new orders appearing there trigger a pop-up. */
 export function watched(me: User, perm: Perm): OrderStatus[] {
-  if (me.role === 'user') return ['approved', 'rejected']
+  if (me.role === 'user') return ['approved', 'rejected', 'regulatory_returned']
   if (me.role === 'regulatory') return ['pending_regulatory']
   if (REVIEWER_ROLES.includes(me.role)) return ['in_review']
   if (perm.approve) return ['pending_approval']
   return []
 }
-function describe(me: User, o: OrderRow): [string, string] {
+/** regulatory also hears when a preparer has answered the flags (or cancelled) */
+const watchedRegTabs = (me: User): RegTab[] => me.role === 'regulatory' ? ['actioned'] : []
+function describe(me: User, o: OrderRow, feed = ''): [string, string] {
   const who = '#' + o.id + (o.supplier ? ' · ' + o.supplier : '')
+  if (feed === 'reg:actioned') return [o.status === 'cancelled' ? 'Order cancelled by the preparer' : 'Preparer answered your flags', who]
   switch (o.status) {
+    case 'regulatory_returned': return ['Regulatory returned your order', who + ' — change the ETA, remove the product(s), or cancel']
     case 'approved': return [o.has_approver_note ? 'Order approved — with a note' : 'Order approved', who]
     case 'rejected': return ['Order rejected', who + (o.reject_reason ? ' — ' + o.reject_reason : '')]
     case 'pending_regulatory': return ['Regulatory approval needed', who]
@@ -61,7 +65,8 @@ export function startNotifications(cfg: { me: User; perm: Perm; onChange?: () =>
     document.body.appendChild(b)
   }
   void pushSubscribe()
-  if (!statuses.length) return
+  const regTabs = watchedRegTabs(cfg.me)
+  if (!statuses.length && !regTabs.length) return
   const key = 'po_seen_ids'
   return startLive(async () => {
     if (!getToken()) return
@@ -72,8 +77,14 @@ export function startNotifications(cfg: { me: User; perm: Perm; onChange?: () =>
       next[s] = orders.map(o => o.id)
       if (seen && seen[s]) for (const o of orders) if (!seen[s].includes(o.id)) fresh.push(o)
     }
+    const feeds = new Map<number, string>()
+    for (const t of regTabs) {
+      const feed = 'reg:' + t, { orders } = await Api.orders(1, 10, { reg_tab: t })
+      next[feed] = orders.map(o => o.id)
+      if (seen && seen[feed]) for (const o of orders) if (!seen[feed].includes(o.id)) { fresh.push(o); feeds.set(o.id, feed) }
+    }
     ss.set(key, JSON.stringify(next))
-    for (const o of fresh.slice(0, 5)) { const [t, b] = describe(cfg.me, o); void notify(t, b, `order-${o.id}-${o.status}`) }
+    for (const o of fresh.slice(0, 5)) { const [t, b] = describe(cfg.me, o, feeds.get(o.id)); void notify(t, b, `order-${o.id}-${o.status}`) }
     if (fresh.length) cfg.onChange?.()
   }, 30_000)
 }

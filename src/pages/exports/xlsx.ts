@@ -183,6 +183,7 @@ export async function buildPrint(X: typeof ExcelJS, orders: ExportPrintOrder[], 
       const vals = [it.product_code, it.description, it.packs, it.price, ...(showShip ? [it.shipping] : []), it.on_hand, it.sdq, it.quantity, it.total, it.ams, it.stock_duration, it.free_goods, it.urgency, dt(it.eta)]
       const r = ws.getRow(row)
       vals.forEach((v, i) => { const c = r.getCell(i + 1); c.value = (v ?? null) as ExcelJS.CellValue; c.border = { bottom: { style: 'hair' }, left: { style: 'hair' }, right: { style: 'hair' } }; c.alignment = { vertical: 'top', wrapText: i === 1 || i === col('Free Goods') - 1 } })
+      if (it.reg_flag_no) r.getCell(1).value = { richText: [{ text: `*${it.reg_flag_no} `, font: { bold: true, color: { argb: 'FFDC2626' } } }, { text: String(it.product_code ?? '') }] }
       for (const k of ['Price', 'Shipping', 'Total']) if (col(k)) r.getCell(col(k)).numFmt = MONEY
       for (const k of ['On Hand', 'SDQ', 'Quantity', 'AMS']) r.getCell(col(k)).numFmt = QTY
       r.getCell(col('Stock Duration')).numFmt = '0.0'; r.getCell(col('ETA')).numFmt = 'yyyy-mm-dd'
@@ -201,6 +202,16 @@ export async function buildPrint(X: typeof ExcelJS, orders: ExportPrintOrder[], 
     for (let i = 0; i < BLOCK; i++) ws.getRow(top + i).height = 24
     if (o.regulatory_required || o.regulatory_reg_by || o.regulatory_imp_by)
       ws.addImage(wb.addImage({ base64: await drawStamp(o), extension: 'png' }), { tl: { col: 0.1, row: top - 1 + 0.1 }, ext: { width: STAMP_PX.w, height: STAMP_PX.h } })
+    const flagged = o.items.filter(i => i.reg_flag_no).sort((x, y) => (x.reg_flag_no || 0) - (y.reg_flag_no || 0))
+    if (flagged.length) {                                            // the red regulatory notes, beside the stamp
+      const c1 = 4, c2 = Math.max(c1, NC - 9)
+      ws.mergeCells(top, c1, top + BLOCK - 1, c2)
+      const nc = ws.getCell(top, c1); nc.alignment = { wrapText: true, vertical: 'top' }
+      nc.border = { top: { style: 'medium', color: { argb: 'FFDC2626' } }, bottom: { style: 'medium', color: { argb: 'FFDC2626' } }, left: { style: 'medium', color: { argb: 'FFDC2626' } }, right: { style: 'medium', color: { argb: 'FFDC2626' } } }
+      const red = { color: { argb: 'FFDC2626' }, size: 9 }
+      nc.value = { richText: [{ text: 'REGULATORY NOTES\n', font: { ...red, bold: true } }, ...flagged.map(i => ({
+        text: `*${i.reg_flag_no} ${i.product_code ?? ''}: ${i.reg_flag_note ?? ''}${i.resolution === 'eta' ? ` [ETA changed ${i.resolution_eta_from || '—'} → ${i.resolution_eta_to || i.eta || '—'}]` : i.resolution === 'removed' ? ' [product removed]' : ''}\n`, font: red }))] }
+    }
     const signs: [string, string | null, string | null, string | null][] = [
       ['PREPARED BY', sigOf(o.prepared_sig), o.created_by_name || o.prepared_by, o.submitted_at],
       ['REVIEWED BY', sigOf(o.reviewed_sig), o.reviewed_by_name, o.reviewed_at],

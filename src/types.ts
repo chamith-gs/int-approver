@@ -4,8 +4,8 @@ export type Role =
   | 'user' | 'regulatory' | 'director_sales' | 'director_managing' | 'director_executive'
   | 'executive_finance' | 'manager_finance' | 'director_finance' | 'super_admin'
 
-export type OrderStatus = 'draft' | 'pending_regulatory' | 'in_review' | 'pending_approval' | 'approved' | 'rejected'
-export type RegTab = 'pending' | 'pending_import' | 'pending_registration' | 'approved' | 'rejected'
+export type OrderStatus = 'draft' | 'pending_regulatory' | 'regulatory_returned' | 'in_review' | 'pending_approval' | 'approved' | 'rejected' | 'cancelled'
+export type RegTab = 'pending' | 'pending_import' | 'pending_registration' | 'approved' | 'returned' | 'actioned' | 'rejected'
 export type PageSize = 10 | 20 | 50
 
 export interface User {
@@ -82,6 +82,13 @@ export interface OrderItem {
   free_goods: string | null
   urgency: string | null
   eta: string | null
+  // regulatory flag (*n) and what the preparer decided
+  reg_flag_no?: number | null
+  reg_flag_note?: string | null
+  resolution?: 'eta' | 'removed' | null
+  resolution_eta_from?: string | null
+  resolution_eta_to?: string | null
+  removed?: number
 }
 export interface OrderEvent { action: string; emp: string; name: string; note: string | null; created_at: string }
 export interface OrderNote { id: number; order_id: number; author: string; author_name?: string; note: string; created_at: string }
@@ -111,6 +118,8 @@ export interface OrderFull extends OrderRow {
   approver_note_by_name: string | null
   approver_note_ack_by: string | null
   approver_note_ack_at: string | null
+  cancelled_at?: string | null
+  cancel_reason?: string | null
   items: OrderItem[]
   events: OrderEvent[]
   order_notes: OrderNote[]
@@ -147,3 +156,6 @@ export interface ExportItemRow extends ExportOrderRow {
 export type ExportPrintOrder = Omit<OrderFull, 'events' | 'order_notes'>
 export interface ExportParams { kind: 'summary' | 'print'; scope?: 'orders' | 'items'; from: string; to: string; status?: string; order_ref?: string; page: number; page_size: number }
 export interface ExportPage extends PageMeta { rows?: (ExportOrderRow | ExportItemRow)[]; orders?: ExportPrintOrder[]; signatures?: Record<string, string> }
+
+export interface FlagInput { item_id: number; note: string }
+export type Resolution = { item_id: number; action: 'eta'; eta: string } | { item_id: number; action: 'remove' }

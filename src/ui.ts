@@ -65,12 +65,12 @@ export function confirmDialog(title: string, text: string, okLabel = 'Confirm', 
     m.q('[data-ok]').focus()
   })
 }
-export function promptDialog(title: string, label: string, opts: { required?: boolean; okLabel?: string; danger?: boolean; placeholder?: string; max?: number } = {}): Promise<string | null> {
+export function promptDialog(title: string, label: string, opts: { required?: boolean; okLabel?: string; danger?: boolean; placeholder?: string; max?: number; value?: string } = {}): Promise<string | null> {
   return new Promise(resolve => {
     const m = modal(title, `<div><label>${esc(label)}</label><textarea id="pdText" rows="3" maxlength="${opts.max || 500}" placeholder="${esc(opts.placeholder || '')}"></textarea></div>
       <div class="cm-msg err" id="pdMsg"></div>
       <div class="cm-row"><button class="cm-btn" type="button" data-no>Cancel</button><button class="cm-btn ${opts.danger ? 'bad' : 'go'}" type="button" data-ok>${esc(opts.okLabel || 'OK')}</button></div>`, { closable: false })
-    const t = m.q<HTMLTextAreaElement>('#pdText'); t.focus()
+    const t = m.q<HTMLTextAreaElement>('#pdText'); if (opts.value) t.value = opts.value; t.focus()
     m.q('[data-no]').onclick = () => { m.close(); resolve(null) }
     m.q('[data-ok]').onclick = () => {
       const v = t.value.trim()

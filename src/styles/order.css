@@ -103,3 +103,25 @@
 .a-plain { background:#fff !important; color:var(--text) !important; border-color:var(--border-strong); }
 .modal-backdrop .modal { width:min(680px,100%); }
 .sheet-body[hidden], .advisory[hidden] { display:none; }
+
+/* rows removed by the preparer after a regulatory flag */
+#productBody tr.removed td { text-decoration:line-through; color:#7b8794; background:#f8fafc; }
+#productBody tr.removed .rm-tag { text-decoration:none; display:inline-block; margin-left:6px; font-size:9px; color:#b91c1c; border:1px solid #fca5a5; border-radius:99px; padding:0 6px; }
+#productBody .flag-mark { font-size:13px; }
+@media print { #productBody tr.removed { display:none; } .resolve-panel { display:none !important; } }
+
+/* the preparer's answer to a regulatory return */
+.resolve-panel { margin:10px 20px 0; border:2px solid #dc2626; border-radius:10px; background:#fff7f7; padding:12px 14px; }
+.resolve-panel h3 { margin:0 0 4px; color:#b91c1c; font-size:14px; } .resolve-panel > p { margin:0 0 10px; font-size:12px; color:#7f1d1d; }
+.fl-card { background:#fff; border:1px solid #fca5a5; border-radius:8px; padding:8px 10px; margin-bottom:8px; }
+.fl-head { font-size:12px; font-weight:700; } .fl-head b { color:#dc2626; font-size:14px; margin-right:6px; } .fl-head span { font-weight:400; color:var(--muted); }
+.fl-note { margin:4px 0 6px; font-size:13px; color:#b91c1c; font-weight:600; white-space:pre-wrap; overflow-wrap:anywhere; }
+.fl-opts { display:flex; gap:18px; flex-wrap:wrap; align-items:center; font-size:12px; } .fl-opts label { display:flex; gap:6px; align-items:center; cursor:pointer; }
+.fl-opts input[type=date] { padding:4px 6px; border:1px solid var(--border-strong,#b8c2cf); border-radius:6px; font:inherit; }
+.fl-msg { color:#b91c1c; font-size:12px; min-height:16px; margin:2px 0 6px; }
+.fl-actions { display:flex; gap:8px; flex-wrap:wrap; }
+.fl-actions button { padding:8px 16px; border-radius:8px; font-weight:700; font-size:13px; cursor:pointer; border:1px solid transparent; }
+.fl-actions .go { background:#16a34a; color:#fff; } .fl-actions .cancel { background:#fff; color:#b91c1c; border-color:#dc2626; }
+
+.banner.warn-b { background:#fef2f2; border-color:#fca5a5; color:#991b1b; }
+.seal { display:flex; gap:12px; align-items:flex-start; flex-wrap:wrap; }

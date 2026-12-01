@@ -8,8 +8,8 @@ import { $, confirmDialog, debounce, esc, openProfile, roleLabel, toast } from '
 import type { Caps, Counts, OrderRow, OrderStatus, PageSize, Perm, User } from '../../types.ts'
 
 const STAGES: { key: OrderStatus; label: string }[] = [
-  { key: 'draft', label: 'Draft' }, { key: 'pending_regulatory', label: 'Regulatory' }, { key: 'in_review', label: 'In Review' },
-  { key: 'pending_approval', label: 'Pending Approval' }, { key: 'approved', label: 'Approved' }, { key: 'rejected', label: 'Rejected' },
+  { key: 'draft', label: 'Draft' }, { key: 'pending_regulatory', label: 'Regulatory' }, { key: 'regulatory_returned', label: 'Returned' }, { key: 'in_review', label: 'In Review' },
+  { key: 'pending_approval', label: 'Pending Approval' }, { key: 'approved', label: 'Approved' }, { key: 'rejected', label: 'Rejected' }, { key: 'cancelled', label: 'Cancelled' },
 ]
 const stageLabel = (k: string) => STAGES.find(s => s.key === k)?.label || k.replace(/_/g, ' ')
 const ID_QUERY = /^#?\d+$/
@@ -20,7 +20,7 @@ let counts: Counts | null = null
 let rows: OrderRow[] = [], totalPages = 1, total = 0
 let reqSeq = 0
 
-const visibleStages = () => STAGES.filter(s => s.key !== 'draft' || caps.prepare)
+const visibleStages = () => STAGES.filter(s => (s.key !== 'draft' && s.key !== 'regulatory_returned') || caps.prepare)
 const isFin = () => ['executive_finance', 'manager_finance', 'super_admin'].includes(me.role)
 const input = (id: string) => $<HTMLInputElement>(id)
 

@@ -4,7 +4,23 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="e922cc4e-7245-420a-8ab7-4713e4391dd3" name="Changes" comment="" />
+    <list default="true" id="e922cc4e-7245-420a-8ab7-4713e4391dd3" name="Changes" comment="">
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/order.html" beforeDir="false" afterPath="$PROJECT_DIR$/order.html" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/api.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/api.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/notifications.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/notifications.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/pages/exports/xlsx.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/pages/exports/xlsx.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/pages/order/main.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/pages/order/main.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/pages/order/sheet.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/pages/order/sheet.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/pages/orders/main.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/pages/orders/main.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/pages/regulatory/main.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/pages/regulatory/main.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/stamp.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/stamp.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/styles/order.css" beforeDir="false" afterPath="$PROJECT_DIR$/src/styles/order.css" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/styles/regulatory.css" beforeDir="false" afterPath="$PROJECT_DIR$/src/styles/regulatory.css" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/styles/stamp.css" beforeDir="false" afterPath="$PROJECT_DIR$/src/styles/stamp.css" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/types.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/types.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/ui.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/ui.ts" afterDir="false" />
+    </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />

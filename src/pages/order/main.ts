@@ -4,9 +4,9 @@ import { goHome, logout, ss, startIdleWatch } from '../../auth.ts'
 import { ORDER_LIVE_MS } from '../../config.ts'
 import { startLive } from '../../live.ts'
 import { pushUnsubscribe, startNotifications } from '../../notifications.ts'
-import { stampHtml } from '../../stamp.ts'
+import { stampHtml, regNotesHtml } from '../../stamp.ts'
 import { $, confirmDialog, esc, modal, openProfile, promptDialog, qsa, roleLabel, safeSig, showIf, toast } from '../../ui.ts'
-import type { Caps, OrderFull, OrderStatus, Perm, User } from '../../types.ts'
+import type { Caps, OrderFull, OrderStatus, Perm, Resolution, User } from '../../types.ts'
 import { loadAms, loadProducts, loadStock, wireAdminModals } from './data.ts'
 import { addRow, collect, exportCSV, fill, growAll, initSheet, reapplyReference } from './sheet.ts'
 
@@ -17,7 +17,7 @@ let busy = false
 let baseline = ''                           // fingerprint of `cur`, used to notice changes made by other people
 
 const STAGE_LABEL: Record<OrderStatus, string> = {
-  draft: 'Draft', pending_regulatory: 'Regulatory', in_review: 'In Review', pending_approval: 'Pending Approval', approved: 'Approved', rejected: 'Rejected',
+  draft: 'Draft', pending_regulatory: 'Regulatory', regulatory_returned: 'Returned from Regulatory', cancelled: 'Cancelled', in_review: 'In Review', pending_approval: 'Pending Approval', approved: 'Approved', rejected: 'Rejected',
 }
 const isFin = () => ['executive_finance', 'manager_finance', 'super_admin'].includes(me.role)
 const canReadNotes = () => ['director_finance', 'super_admin'].includes(me.role)
@@ -30,6 +30,7 @@ const listUrl = (tab?: string) => {
 const leaveTo = (url: string, flash?: string) => { dirty = false; if (flash) ss.set('po_flash', flash); location.href = url }
 
 /* ---------- editability ---------- */
+const returned = () => !!cur && cur.status === 'regulatory_returned' && cur.created_by === me.emp
 const mine = () => !cur || cur.created_by === me.emp
 const canEdit = () => caps.prepare && mine() && (!cur || cur.status === 'draft')
 const canReviewNow = () => !!cur && cur.status === 'in_review' && perm.review && cur.reviewer_assigned === me.emp && cur.created_by !== me.emp
@@ -53,7 +54,7 @@ function refreshUi() {
   else if (cur && st === 'pending_regulatory') hint = `Waiting for the two regulatory seals (${(cur.regulatory_reg_by ? 1 : 0) + (cur.regulatory_imp_by ? 1 : 0)}/2)`
   else if (cur && st === 'pending_approval' && cur.regulatory_required && !sealsDone(cur)) hint = 'Regulatory seals incomplete'
   $('stHint').textContent = hint
-  paintSigs(cur); paintSeal(cur); paintAdvisory(); paintApprovalNote()
+  paintReturn(); paintSigs(cur); paintSeal(cur); paintAdvisory(); paintApprovalNote()
   growAll()
 }
 
@@ -69,10 +70,69 @@ function paintSigs(o: OrderFull | null) {
   set('App', o?.approved_sig, o?.approved_by_name, o?.approved_at)
 }
 function paintSeal(o: OrderFull | null) {
-  const on = !!o && !!(o.regulatory_required || o.regulatory_reg_by || o.regulatory_imp_by)
-  $('sealBox').style.display = on ? '' : 'none'
+  const notes = o ? regNotesHtml(o) : ''
+  const on = !!o && !!(o.regulatory_required || o.regulatory_reg_by || o.regulatory_imp_by || notes)
+  $('sealBox').style.display = on ? 'flex' : 'none'
   if (!on || !o) return
   $('stampHost').innerHTML = stampHtml(o)
+  $('regNotesHost').innerHTML = notes
+}
+
+/* banners + the preparer's answer to a regulatory return (kept outside #sheetBody, which is read-only) */
+let resolveKey = ''
+function paintReturn() {
+  const o = cur
+  let msg = ''
+  if (o && o.status === 'draft' && o.reject_reason) msg = 'Returned: ' + o.reject_reason
+  else if (o && o.status === 'cancelled') msg = 'This order was cancelled' + (o.cancel_reason ? ': ' + o.cancel_reason : '.')
+  else if (o && o.status === 'regulatory_returned' && !returned()) msg = 'Returned from Regulatory — waiting for the preparer to change the ETA or remove the flagged products.'
+  $('returnBanner').hidden = !msg; $('returnText').textContent = msg
+  const box = $('resolvePanel')
+  if (!o || !returned()) { box.hidden = true; box.innerHTML = ''; resolveKey = ''; return }
+  const key = String(o.id) + '|' + o.updated_at
+  if (key === resolveKey && !box.hidden) return                     // keep what the preparer has typed
+  resolveKey = key; box.hidden = false
+  const fl = o.items.filter(i => i.reg_flag_no && !i.removed).sort((a, b) => (a.reg_flag_no || 0) - (b.reg_flag_no || 0))
+  box.innerHTML = `<h3>Returned from Regulatory</h3><p>For each flagged product, change the ETA (the new date must differ) or remove it. Nothing else on the order can be changed. The order then goes to the reviewer.</p>` +
+    fl.map(it => `<div class="fl-card" data-id="${it.id}"><div class="fl-head"><b>*${it.reg_flag_no}</b>${esc(it.product_code || '')} <span>${esc(it.description || '')} · current ETA ${esc(it.eta || '—')}</span></div>
+      <div class="fl-note">${esc(it.reg_flag_note || '')}</div>
+      <div class="fl-opts"><label><input type="radio" name="fl${it.id}" value="eta"> Change ETA to <input type="date" class="fl-date" value="${esc(it.eta || '')}"></label>
+      <label><input type="radio" name="fl${it.id}" value="remove"> Remove this product</label></div></div>`).join('') +
+    `<div class="fl-msg" id="flMsg"></div><div class="fl-actions"><button class="go" id="flGo" type="button">Send to reviewer…</button><button class="cancel" id="flCancel" type="button">Cancel this order…</button></div>`
+  box.querySelectorAll<HTMLInputElement>('.fl-date').forEach(d => { d.onfocus = () => { const r = d.closest('.fl-card')!.querySelector<HTMLInputElement>('input[value=eta]'); if (r) r.checked = true } })
+  $('flGo').onclick = () => void resolveNow()
+  $('flCancel').onclick = () => void cancelNow()
+}
+async function resolveNow() {
+  if (!cur || busy) return
+  const out: Resolution[] = []
+  for (const card of qsa<HTMLElement>('#resolvePanel .fl-card')) {
+    const id = Number(card.dataset.id), pick = card.querySelector<HTMLInputElement>('input[type=radio]:checked')
+    const no = card.querySelector('.fl-head b')?.textContent
+    if (!pick) { $('flMsg').textContent = `Choose an action for ${no}.`; return }
+    if (pick.value === 'remove') out.push({ item_id: id, action: 'remove' })
+    else {
+      const eta = card.querySelector<HTMLInputElement>('.fl-date')!.value
+      if (!eta) { $('flMsg').textContent = `Pick the new ETA for ${no}.`; return }
+      out.push({ item_id: id, action: 'eta', eta })
+    }
+  }
+  $('flMsg').textContent = ''
+  const all = out.length === qsa('#resolvePanel .fl-card').length && out.every(r => r.action === 'remove') && cur.items.filter(i => !i.removed).length === out.length
+  const ok = all
+    ? await confirmDialog('Cancel order', 'Every product on this order would be removed, so the whole order will be cancelled and archived.', 'Cancel order', true)
+    : await confirmDialog('Send to reviewer', 'Your decisions are recorded and the order goes to the reviewer. It will not return to Regulatory. Your password is needed.', 'Send')
+  if (!ok) return
+  busy = true
+  try { const r = await Api.resolveRegulatory(cur.id, out); leaveTo(listUrl(r.status === 'cancelled' ? 'cancelled' : 'in_review'), r.status === 'cancelled' ? `Order #${cur.id} cancelled` : `Order #${cur.id} sent to the reviewer`) }
+  catch (e) { toast((e as Error).message, true) } finally { busy = false }
+}
+async function cancelNow() {
+  if (!cur || busy) return
+  const reason = await promptDialog('Cancel order', 'Reason for cancelling (required)', { required: true, okLabel: 'Cancel order', danger: true }); if (!reason) return
+  busy = true
+  try { await Api.cancel(cur.id, reason); leaveTo(listUrl('cancelled'), `Order #${cur.id} cancelled`) }
+  catch (e) { toast((e as Error).message, true) } finally { busy = false }
 }
 
 /* notes for the Director Finance: written by executive/manager finance, read only by Director Finance (and super admin) */
@@ -104,7 +164,6 @@ function show(o: OrderFull | null) {
   fill(o || {}); baseline = o ? fingerprint(o) : ''
   $('changedBanner').hidden = true
   refreshUi()
-  if (o?.reject_reason && o.status === 'draft') toast('Returned: ' + o.reject_reason, true)
 }
 async function openOrder(id: number | string) { show(await Api.order(id)); history.replaceState(null, '', 'order.html?id=' + id) }
 
