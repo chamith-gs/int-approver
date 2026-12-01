@@ -1,7 +1,7 @@
 import { API_BASE, APP_ID } from './config.ts'
 import { getToken, logout, goHome, recentToken, recentFresh } from './auth.ts'
 import type {
-  AmsResponse, Counts, LoginResponse, MeResponse, OrderFull, OrderSave, OrdersPage, Perm, Product, Reviewer,
+  AmsResponse, Counts, ExportPage, ExportParams, LoginResponse, MeResponse, OrderFull, OrderSave, OrdersPage, Perm, Product, Reviewer,
   SessionResponse, StockResponse, ManagedUser, OrderStatus, RegTab, PageSize,
 } from './types.ts'
 
@@ -80,6 +80,7 @@ export const Api = {
   orders: (page: number, size: PageSize, f: ListQuery = {}) =>
     api<OrdersPage>('/orders' + qs({ app_id: APP_ID, page, page_size: size, ...f })),
   counts: (f: Pick<ListQuery, 'q' | 'from' | 'to'> = {}) => api<Counts>('/orders/counts' + qs({ app_id: APP_ID, ...f })),
+  exportOrders: (p: ExportParams) => api<ExportPage>('/exports/orders' + qs({ ...p })),
   order: (id: number | string) => api<{ order: OrderFull }>('/orders/' + id).then(r => r.order),
   create: (d: OrderSave) => api<{ id: number }>('/orders', 'POST', d),
   update: (id: number, d: OrderSave) => api('/orders/' + id, 'PUT', d),

@@ -129,3 +129,21 @@ export interface ManagedUser {
 export interface Product { product_code: string; description: string | null; pack: string | null }
 export interface AmsResponse { months: string[]; updated_at: string | null; ams: { part_no: string; vals: number[]; avg: number }[] }
 export interface StockResponse { stock_date: string | null; stock: { product_code: string; available_qty: number }[] }
+
+/* finance exports */
+export interface ExportOrderRow {
+  id: number; order_ref: string | null; supplier: string | null; order_date: string | null; month: string | null; status: OrderStatus
+  currency: string | null; total_value: number | null; inco_term: string | null; payment_method: string | null; credit_days: number | null
+  shipping_method: string | null; market: string | null; notes: string | null; prepared_by: string | null; regulatory_required: number
+  created_by_name: string | null; reviewer_assigned_name: string | null; reviewed_by_name: string | null; reviewed_at: string | null
+  approved_by_name: string | null; approved_at: string | null; approver_note: string | null; approver_note_at: string | null; approver_note_ack_at: string | null
+  regulatory_reg_by_name: string | null; regulatory_reg_at: string | null; regulatory_imp_by_name: string | null; regulatory_imp_at: string | null
+}
+export interface ExportItemRow extends ExportOrderRow {
+  item_id: number; product_code: string | null; description: string | null; packs: string | null; price: number | null; shipping: number | null
+  on_hand: number | null; sdq: number | null; quantity: number | null; total: number | null; ams: number | null; stock_duration: number | null
+  free_goods: string | null; urgency: string | null; eta: string | null
+}
+export type ExportPrintOrder = Omit<OrderFull, 'events' | 'order_notes'>
+export interface ExportParams { kind: 'summary' | 'print'; scope?: 'orders' | 'items'; from: string; to: string; status?: string; order_ref?: string; page: number; page_size: number }
+export interface ExportPage extends PageMeta { rows?: (ExportOrderRow | ExportItemRow)[]; orders?: ExportPrintOrder[]; signatures?: Record<string, string> }

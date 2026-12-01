@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Finance exports</title>
+</head>
+<body>
+<div class="sheet">
+  <div class="sheet-header">
+    <div>
+      <h1>Finance exports</h1>
+      <div class="subtitle" id="who">Loading…</div>
+    </div>
+    <div class="toolbar">
+      <button class="btn-ghost" id="bBack">← Apps</button>
+      <button class="btn-ghost" id="bProfile">👤 Profile</button>
+      <button class="btn-ghost" id="bOut">Sign out</button>
+    </div>
+  </div>
+  <div class="ex-body">
+    <p class="ex-lead">Download purchase orders as Excel. Drafts are never included. Every export is recorded against your employee number.</p>
+    <div class="ex-grid">
+      <label>Order date from <input type="date" id="exFrom"></label>
+      <label>Order date to <input type="date" id="exTo"></label>
+      <label>Status
+        <select id="exStatus"><option value="">All (except drafts)</option><option value="pending_regulatory">Regulatory</option><option value="in_review">In review</option><option value="pending_approval">Pending approval</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select></label>
+      <label>Order ref contains <input type="text" id="exRef" maxlength="60" placeholder="optional"></label>
+    </div>
+    <div class="ex-kinds">
+      <label class="ex-kind"><input type="radio" name="exKind" value="summary" checked>
+        <span><b>Summary workbook</b><br><small>One filterable table plus a totals sheet by currency and status.</small>
+        <select id="exScope"><option value="orders">One row per order</option><option value="items">One row per product line</option></select></span></label>
+      <label class="ex-kind"><input type="radio" name="exKind" value="print">
+        <span><b>Print-style workbook</b><br><small>One sheet per order, laid out like the printed order: signatures, regulatory stamp and approval note. Up to 100 orders per file.</small></span></label>
+    </div>
+    <div class="ex-count" id="exCount" aria-live="polite"></div>
+    <div class="ex-actions"><button class="ex-btn" id="exGo">Download Excel</button><button class="ex-btn alt" id="exCancel" hidden>Cancel</button></div>
+    <div class="ex-progress" id="exProg" hidden><div id="exBar"></div></div>
+    <div class="ex-msg" id="exMsg" aria-live="polite"></div>
+    <div class="ex-files" id="exFiles"></div>
+  </div>
+</div>
+<script type="module" src="/src/pages/exports/main.ts"></script>
+</body>
+</html>

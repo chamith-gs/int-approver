@@ -73,7 +73,7 @@ function render() {
       : o.status === 'in_review' ? 'Reviewer: ' + (o.reviewer_assigned_name || '—')
       : o.status === 'pending_regulatory' ? `Seals ${(o.regulatory_reg_by ? 1 : 0) + (o.regulatory_imp_by ? 1 : 0)}/2` : (o.created_by_name || '')
     const note = o.reject_reason && (o.status === 'draft' || o.status === 'rejected') ? ` <span class="rj" title="${esc(o.reject_reason)}">↩ ${esc(o.reject_reason)}</span>` : ''
-    const an = o.status === 'approved' && o.has_approver_note ? ` <span class="nt">${o.approver_note_ack_at ? '✓ note acknowledged' : '● approval note'}</span>` : ''
+    const an = o.status === 'approved' && o.has_approver_note ? ` <span class="nt ${o.approver_note_ack_at ? 'ack' : 'new'}">${o.approver_note_ack_at ? '✓ note acknowledged' : '● approval note' + (o.created_by === me.emp ? ' — please acknowledge' : '')}</span>` : ''
     const del = o.status === 'draft' && caps.prepare && o.created_by === me.emp ? `<button class="del-btn" data-del="${o.id}" title="Delete draft">×</button>` : '<span></span>'
     return `<a class="ord-row" href="order.html?id=${o.id}" data-id="${o.id}"><b>#${o.id}</b>` +
       `<span class="g">${esc(o.supplier || '(no supplier)')}${o.order_ref ? ' · ' + esc(o.order_ref) : ''}${note}${an}</span>` +

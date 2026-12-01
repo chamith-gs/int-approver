@@ -9,22 +9,19 @@
   table.items th { background:#eceff4; font-size:9px; text-transform:uppercase; text-align:left; }
   table.items td.n { text-align:right; }
   .notes { border:1px solid var(--line); border-top:0; padding:4px 6px; }
-  .seal { border:1px solid var(--line); margin-top:12px; max-width:760px; }
-  .seal-title { background:#eceff4; border-bottom:1px solid var(--line); text-align:center; font-weight:700; font-size:11px; padding:4px; }
-  .seal-t { width:100%; border-collapse:collapse; table-layout:fixed; }
-  .seal-t th, .seal-t td { border:1px solid var(--line); padding:4px 6px; text-align:left; font-size:11px; vertical-align:middle; }
-  .seal-t th { font-size:10px; text-transform:uppercase; background:#f6f7fa; }
-  .seal-sig { height:70px; text-align:center !important; } .seal-sig img { max-height:60px; max-width:100%; }
-  .seal-sig input { width:100%; margin:4px 0; padding:5px 7px; border:1px solid #b8c2cf; border-radius:6px; font:inherit; font-size:12px; }
-  .seal-t span { color:var(--muted); margin:0 6px; }
+  .sign-panel { display:flex; gap:10px; flex-wrap:wrap; align-items:stretch; }
+  .sign-box { border:1px solid var(--line); border-radius:8px; padding:8px 10px; width:240px; background:#faf5ff; display:flex; flex-direction:column; gap:6px; }
+  .sign-box h4 { margin:0; font-size:11px; text-transform:uppercase; color:#6b21a8; letter-spacing:.04em; }
+  .sign-box input { width:100%; padding:5px 7px; border:1px solid #b8c2cf; border-radius:6px; font:inherit; font-size:12px; box-sizing:border-box; }
+  .sign-box .done { font-size:12px; color:#166534; font-weight:600; }
   .ph { color:var(--muted); }
   .sign-warn { background:#fff7ed; border:1px solid #fdba74; color:#9a3412; border-radius:6px; padding:6px 10px; font-size:12px; margin-top:10px; max-width:760px; }
   @page { size:A4 landscape; margin:7mm; }
   @media print {
     html, body { background:#fff; font-size:10px; } body { padding:0; }
-    .toolbar, .panel, .panel-body, .banner, .seal-sig input, .seal-sig button, .sign-warn, .cm-bell { display:none !important; }
+    .toolbar, .panel, .panel-body, .banner, .sign-panel, .sign-warn, .cm-bell { display:none !important; }
     .sheet { box-shadow:none; border-radius:0; max-width:none; } .sheet-header { background:none !important; color:#000; padding:0 0 4px; }
-    .body { padding:0; } table.items { font-size:9px; } .seal { max-width:none; } * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    .body { padding:0; } table.items { font-size:9px; } * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
   }
 .sheet.reg { max-width:1400px; }
 .reg-row { display:grid; grid-template-columns:56px 1fr 170px 100px 110px 130px; gap:10px; padding:9px 10px; border-bottom:1px solid #f1f3f7; cursor:pointer; font-size:12px; align-items:center; }

@@ -72,13 +72,7 @@
   .adv-h { font-weight:700; font-size:12px; color:#9a3412; } .adv-h span { font-weight:400; }
   .adv-n { border-top:1px solid #fed7aa; margin-top:6px; padding-top:4px; font-size:12px; } .adv-n span { color:var(--muted); margin-left:6px; }
   .adv-add { display:flex; gap:8px; margin-top:6px; } .adv-add input { flex:1; padding:6px 8px; border:1px solid var(--border-strong); border-radius:6px; font:inherit; }
-  .seal { border:1px solid var(--line); margin-top:12px; }
-  .seal-title { background:#eceff4; border-bottom:1px solid var(--line); text-align:center; font-weight:700; font-size:11px; padding:4px; letter-spacing:.3px; }
-  .seal-t { width:100%; border-collapse:collapse; table-layout:fixed; }
-  .seal-t th, .seal-t td { border:1px solid var(--line); padding:3px 6px; text-align:left; font-size:11px; vertical-align:middle; }
-  .seal-t th { font-size:10px; text-transform:uppercase; background:#f6f7fa; }
-  .seal-sig { height:52px; text-align:center !important; } .seal-sig img { max-height:46px; max-width:100%; }
-  .seal-t span { color:var(--muted); margin:0 6px; } .seal-t i { color:#333; }
+  .seal { margin-top:12px; }
   @page { size:A4 landscape; margin:7mm; }
   @media print {
     html, body { background:#fff; font-size:10px; } body { padding:0; }

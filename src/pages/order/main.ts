@@ -4,6 +4,7 @@ import { goHome, logout, ss, startIdleWatch } from '../../auth.ts'
 import { ORDER_LIVE_MS } from '../../config.ts'
 import { startLive } from '../../live.ts'
 import { pushUnsubscribe, startNotifications } from '../../notifications.ts'
+import { stampHtml } from '../../stamp.ts'
 import { $, confirmDialog, esc, modal, openProfile, promptDialog, qsa, roleLabel, safeSig, showIf, toast } from '../../ui.ts'
 import type { Caps, OrderFull, OrderStatus, Perm, User } from '../../types.ts'
 import { loadAms, loadProducts, loadStock, wireAdminModals } from './data.ts'
@@ -71,13 +72,7 @@ function paintSeal(o: OrderFull | null) {
   const on = !!o && !!(o.regulatory_required || o.regulatory_reg_by || o.regulatory_imp_by)
   $('sealBox').style.display = on ? '' : 'none'
   if (!on || !o) return
-  for (const [k, f] of [['Reg', 'reg'], ['Imp', 'imp']] as const) {
-    const sig = safeSig(o[`regulatory_${f}_sig`])
-    $('seal' + k + 'Sig').innerHTML = sig ? `<img src="${sig}" alt="seal">` : '<span class="sig-ph">pending</span>'
-    $('seal' + k + 'Who').textContent = o[`regulatory_${f}_by_name`] || ''
-    $('seal' + k + 'At').textContent = o[`regulatory_${f}_at`] ? String(o[`regulatory_${f}_at`]).slice(0, 16) : ''
-    $('seal' + k + 'Note').textContent = o[`regulatory_${f}_note`] || ''
-  }
+  $('stampHost').innerHTML = stampHtml(o)
 }
 
 /* notes for the Director Finance: written by executive/manager finance, read only by Director Finance (and super admin) */

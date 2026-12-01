@@ -3,8 +3,9 @@ import { Api, ApiError } from '../../api.ts'
 import { goHome, logout, ss, startIdleWatch } from '../../auth.ts'
 import { LIVE_MS } from '../../config.ts'
 import { startLive } from '../../live.ts'
+import { stampHtml } from '../../stamp.ts'
 import { pushUnsubscribe, startNotifications } from '../../notifications.ts'
-import { $, confirmDialog, debounce, esc, openProfile, qsa, roleLabel, safeSig, toast } from '../../ui.ts'
+import { $, confirmDialog, debounce, esc, openProfile, qsa, roleLabel, toast } from '../../ui.ts'
 import type { Counts, OrderFull, OrderRow, PageSize, RegTab, User } from '../../types.ts'
 
 const TABS: { key: RegTab; label: string }[] = [
@@ -65,14 +66,15 @@ function renderList() {
 }
 
 /* ---------- order detail ---------- */
-function slotCell(o: OrderFull, slot: 'reg' | 'imp'): string {
-  const sig = safeSig(o[`regulatory_${slot}_sig`])
-  if (sig) return `<td class="seal-sig"><img src="${sig}" alt="seal"></td>`
-  if (!canSign() || o.status !== 'pending_regulatory') return '<td class="seal-sig"><span class="ph">pending</span></td>'
+function signBox(o: OrderFull, slot: 'reg' | 'imp'): string {
+  const title = slot === 'reg' ? 'Registration Status' : 'Import License Status'
+  if (o[`regulatory_${slot}_by`]) return `<div class="sign-box"><h4>${title}</h4><div class="done">✔ Signed by ${fmt(o[`regulatory_${slot}_by_name`])}</div></div>`
+  if (!canSign() || o.status !== 'pending_regulatory') return `<div class="sign-box"><h4>${title}</h4><div class="hint">Not signed</div></div>`
   const other = slot === 'reg' ? o.regulatory_imp_by : o.regulatory_reg_by
   const blocked = other === me.emp
-  return `<td class="seal-sig"><input type="text" maxlength="200" placeholder="Note (optional, one line)" data-note="${slot}" ${blocked ? 'disabled' : ''}>
-    <button data-sign="${slot}" class="btn ok" ${blocked ? 'disabled title="The same person cannot sign both slots"' : ''}>${blocked ? 'Signed the other slot' : 'Sign'}</button></td>`
+  return `<div class="sign-box"><h4>${title}</h4>
+    <input type="text" maxlength="200" placeholder="Note (optional, one line)" data-note="${slot}" ${blocked ? 'disabled' : ''}>
+    <button data-sign="${slot}" class="btn ok" ${blocked ? 'disabled title="The same person cannot sign both slots"' : ''}>${blocked ? 'You signed the other slot' : 'Sign'}</button></div>`
 }
 function renderDetail() {
   const o = cur
@@ -89,10 +91,7 @@ function renderDetail() {
     ${o.items.map(i => `<tr><td>${fmt(i.product_code)}</td><td>${fmt(i.description)}</td><td>${fmt(i.packs)}</td><td class="n">${numFmt(i.price)}</td>${ship ? `<td class="n">${numFmt(i.shipping)}</td>` : ''}<td class="n">${numFmt(i.quantity)}</td><td class="n">${numFmt(i.total)}</td><td class="n">${numFmt(i.ams)}</td><td>${fmt(i.free_goods)}</td><td>${fmt(i.urgency)}</td><td>${fmt(i.eta)}</td></tr>`).join('')}
     </tbody></table>
     <div class="notes"><b style="font-size:9px;text-transform:uppercase;color:var(--muted)">Notes</b> ${fmt(o.notes)}</div>
-    <div class="seal"><div class="seal-title">GS HEALTH - REGULATORY CIRCULATION FOR ORDER PROCESSING</div>
-      <table class="seal-t"><tr><th>Registration Status</th><th>IMPORT LICENSE STATUS</th></tr>
-      <tr>${slotCell(o, 'reg')}${slotCell(o, 'imp')}</tr>
-      <tr>${(['reg', 'imp'] as const).map(f => `<td><b>${fmt(o[`regulatory_${f}_by_name`])}</b> <span>${o[`regulatory_${f}_at`] ? esc(String(o[`regulatory_${f}_at`]).slice(0, 16)) : ''}</span> <i>${fmt(o[`regulatory_${f}_note`])}</i></td>`).join('')}</tr></table></div>
+    <div class="stamp-row" style="margin-top:12px">${stampHtml(o)}<div class="sign-panel">${signBox(o, 'reg')}${signBox(o, 'imp')}</div></div>
     ${o.status === 'pending_regulatory' ? (canSign() ? '<div class="sign-warn">⚠ Signing stamps your signature and the date on this order and is recorded against your employee number. Two different people must sign the two slots.</div>' : '<div class="sign-warn">View only. Only Regulatory users can sign.</div>') : ''}`
   qsa<HTMLInputElement>('[data-note]').forEach(i => { if (keep[i.dataset.note || '']) i.value = keep[i.dataset.note || ''] })
 }
