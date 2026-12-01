@@ -5,7 +5,7 @@ import { LIVE_MS } from '../../config.ts'
 import { startLive } from '../../live.ts'
 import { regNotesHtml, stampHtml } from '../../stamp.ts'
 import { pushUnsubscribe, startNotifications } from '../../notifications.ts'
-import { $, confirmDialog, debounce, esc, openProfile, promptDialog, qsa, roleLabel, toast } from '../../ui.ts'
+import { $, confirmDialog, debounce, esc, openProfile, promptDialog, qsa, roleLabel, safeSig, toast } from '../../ui.ts'
 import type { Counts, FlagInput, OrderFull, OrderRow, PageSize, RegTab, User } from '../../types.ts'
 
 const TABS: { key: RegTab; label: string }[] = [
@@ -92,6 +92,14 @@ function markBox(o: OrderFull, nos: Map<number, number>): string {
   return `<div class="reg-notes"><div class="rn-h">Regulatory notes</div>${rows.map(i => `<div class="rn"><b class="rn-no">*${nos.get(i.id as number)}</b><div style="flex:1"><div class="rn-p">${fmt(i.product_code)}${i.description ? ' · ' + fmt(i.description) : ''}</div>
     <textarea class="mk-note" data-item="${i.id}" rows="2" maxlength="500" placeholder="Required — e.g. registration expires 30 Jun, before the ETA">${esc(marks.get(i.id as number) || '')}</textarea></div></div>`).join('')}</div>`
 }
+/** who prepared / reviewed / approved: same sign-off boxes as the order sheet, so the printout is complete */
+function signOff(o: OrderFull): string {
+  const one = (t: string, sig: unknown, name: unknown, at: unknown) => {
+    const g = safeSig(sig)
+    return `<div class="so"><div class="so-t">${t}</div><div class="so-b">${g ? `<img src="${g}" alt="signature">` : '<span class="ph">—</span>'}</div><div class="so-n">${fmt(name)} <span class="ph">${g && at ? esc(String(at).slice(0, 16)) : ''}</span></div></div>`
+  }
+  return `<div class="signoff">${one('Prepared by', o.prepared_sig, o.created_by_name || o.prepared_by, o.submitted_at)}${one('Reviewed by', o.reviewed_sig, o.reviewed_by_name, o.reviewed_at)}${one('Approved by', o.approved_sig, o.approved_by_name, o.approved_at)}</div>`
+}
 function renderDetail() {
   const o = cur
   if (!o) { $('detail').innerHTML = '<div class="empty">Select an order above.</div>'; return }
@@ -111,6 +119,7 @@ function renderDetail() {
     </tbody></table>
     <div class="notes"><b style="font-size:9px;text-transform:uppercase;color:var(--muted)">Notes</b> ${fmt(o.notes)}</div>
     <div class="stamp-row" style="margin-top:12px">${stampHtml(o)}${mk ? markBox(o, nos) : regNotesHtml(o)}<div class="sign-panel">${signBox(o, 'reg')}${signBox(o, 'imp')}</div></div>
+    ${signOff(o)}
     ${mk ? `<div class="mk-bar"><span class="hint">Tick every product that does not meet the requirements (missing registration or import licence). A note is required for each.</span><button class="btn" id="bSaveMarks" ${marksDirty ? '' : 'disabled'}>Save marks</button>${o.items.length ? '<button class="btn bad" id="bRejectAll">Reject whole order…</button>' : ''}</div>` : ''}
     ${o.status === 'pending_regulatory' ? (canSign() ? '<div class="sign-warn">⚠ Signing stamps your signature and the date on this order and is recorded against your employee number. Two different people must sign the two slots.</div>' : '<div class="sign-warn">View only. Only Regulatory users can sign.</div>') : ''}`
   qsa<HTMLInputElement>('[data-note]').forEach(i => { if (keep[i.dataset.note || '']) i.value = keep[i.dataset.note || ''] })
@@ -174,7 +183,7 @@ async function sign(slot: 'reg' | 'imp') {
 }
 
 function wire() {
-  $('regTabs').addEventListener('click', e => { const t = (e.target as HTMLElement).closest<HTMLElement>('[data-tab]'); if (t) { tab = t.dataset.tab as RegTab; page = 1; void load() } })
+  $('regTabs').addEventListener('click', e => { const t = (e.target as HTMLElement).closest<HTMLElement>('[data-tab]'); if (t) { tab = t.dataset.tab as RegTab; page = 1; cur = null; marks.clear(); marksDirty = false; $('changedBanner').hidden = true; renderDetail(); void load() } })
   $('pgPrev').onclick = () => { if (page > 1) { page--; void load() } }
   $('pgNext').onclick = () => { if (page < totalPages) { page++; void load() } }
   $('pgSize').onchange = e => { size = Number((e.target as HTMLSelectElement).value) as PageSize; page = 1; void load() }
