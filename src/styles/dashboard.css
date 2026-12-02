@@ -1,0 +1,20 @@
+.db-body { padding:16px 20px 28px; max-width:1240px; }
+.db-controls { display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end; margin-bottom:10px; }
+.db-controls label { display:flex; flex-direction:column; gap:3px; font-size:11px; font-weight:600; color:var(--muted); text-transform:uppercase; }
+.db-controls input { padding:7px 9px; border:1px solid #b8c2cf; border-radius:6px; font:inherit; font-size:13px; }
+.db-controls .ex-btn { padding:8px 12px; }
+.db-controls #dbPng { margin-left:auto; } .db-controls .ex-btn[disabled] { opacity:.5; cursor:not-allowed; }
+.db-msg { min-height:18px; font-size:13px; color:var(--muted); } .db-msg.bad { color:#b91c1c; font-weight:600; }
+.db-chart { overflow-x:auto; border-radius:10px; } .db-chart svg { width:100%; height:auto; min-width:760px; display:block; }
+.db-note { font-size:12px; color:var(--muted); margin:8px 0; }
+.db-h { font-size:14px; text-transform:uppercase; letter-spacing:.06em; margin:22px 0 2px; }
+.db-search { display:flex; gap:14px; flex-wrap:wrap; align-items:center; margin:6px 0 10px; } .db-search input { padding:7px 10px; border:1px solid #b8c2cf; border-radius:6px; font:inherit; min-width:240px; }
+.lg { font-size:11px; color:#4b5563; margin-right:10px; } .lg i, .db-seg i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; vertical-align:-1px; }
+#dbOrders { overflow-x:auto; }
+.db-ord, .db-seg { border-collapse:collapse; width:100%; font-size:13px; background:#fff; }
+.db-ord th, .db-seg th { text-align:left; font-size:11px; text-transform:uppercase; color:var(--muted); padding:7px 10px; border-bottom:2px solid #e5e7eb; white-space:nowrap; }
+.db-ord td, .db-seg td { padding:7px 10px; border-bottom:1px solid #eef0f3; vertical-align:middle; } .db-ord small { color:var(--muted); }
+.db-ord tr.o { cursor:pointer; } .db-ord tr.o:hover { background:#f8fafc; } .db-ord tr.dt td { background:#f8fafc; padding:6px 14px 12px; }
+.st { font-size:10.5px; font-weight:700; text-transform:capitalize; padding:2px 8px; border-radius:99px; background:#e5e7eb; white-space:nowrap; }
+.st-approved { background:#dcfce7; color:#166534; } .st-rejected, .st-cancelled { background:#fee2e2; color:#991b1b; } .st-pending_regulatory, .st-regulatory_returned { background:#ede9fe; color:#5b21b6; }
+@media (max-width:700px) { .db-controls #dbPng { margin-left:0; } }

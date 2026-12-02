@@ -13,6 +13,7 @@ export default defineConfig({
         order: resolve(__dirname, 'order.html'),
         regulatory: resolve(__dirname, 'regulatory.html'),
         exports: resolve(__dirname, 'exports.html'),
+        dashboard: resolve(__dirname, 'dashboard.html'),
       },
     },
   },

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard</title>
+</head>
+<body>
+<div class="sheet">
+  <div class="sheet-header">
+    <div>
+      <h1>Dashboard</h1>
+      <div class="subtitle" id="who">Loading…</div>
+    </div>
+    <div class="toolbar">
+      <button class="btn-ghost" id="bBack">← Apps</button>
+      <button class="btn-ghost" id="bProfile">👤 Profile</button>
+      <button class="btn-ghost" id="bOut">Sign out</button>
+    </div>
+  </div>
+  <div class="db-body">
+    <div class="db-controls">
+      <label>From <input type="date" id="dbFrom"></label>
+      <label>To <input type="date" id="dbTo"></label>
+      <button class="ex-btn alt" data-days="30">Last 30 days</button>
+      <button class="ex-btn alt" data-days="90">Last 90 days</button>
+      <button class="ex-btn alt" data-days="365">Last 12 months</button>
+      <button class="ex-btn" id="dbPng" disabled>⬇ Download PNG</button>
+    </div>
+    <div class="db-msg" id="dbMsg" aria-live="polite"></div>
+    <div class="db-chart" id="dbChart"></div>
+    <p class="db-note">Times are working days (Monday–Friday, Sri Lanka time). Weekends are not counted; public holidays are.</p>
+    <h2 class="db-h">Every order</h2>
+    <p class="db-note">Click an order to see how long it spent with each role.</p>
+    <div class="db-search"><input type="search" id="dbSearch" placeholder="Search #, ref or supplier"> <span id="dbLegend"></span></div>
+    <div id="dbOrders"></div>
+    <button class="ex-btn alt" id="dbMore" hidden>Show more</button>
+  </div>
+</div>
+<script type="module" src="/src/pages/dashboard/main.ts"></script>
+</body>
+</html>

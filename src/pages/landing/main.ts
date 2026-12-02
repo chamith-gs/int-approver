@@ -26,6 +26,7 @@ async function showApps(me: User, caps: Caps, emailRequired: boolean) {
     cards.push(`<button class="app" id="${id}"><div class="ico">${icon}</div><h3>${name}</h3><p>${desc}</p></button>`)
   if (me.role !== 'regulatory') link('orders.html', '🧾', 'Internal Purchase Order', 'Prepare, review and approve internal purchase orders.', 'cardPo')
   if (me.role === 'regulatory' || me.role === 'super_admin') link('regulatory.html', '🛡️', 'Regulatory Approval', 'Seal orders: registration status and import licence status.', 'cardReg')
+  if (me.role === 'super_admin') link('dashboard.html', '📊', 'Dashboard', 'Orders, regulatory flow, and how long each stage takes. Download as PNG.', 'cardDb')
   if (['executive_finance', 'manager_finance', 'director_finance', 'super_admin'].includes(me.role)) link('exports.html', '📥', 'Finance exports', 'Download orders as Excel: summary tables and print-style workbooks.', 'cardEx')
   if (caps.manage_users) btn('openUsers', '👥', 'User management', 'Add users and manage roles, passwords and access.')
   btn('openProfile', '✍️', 'My profile & signature', 'Update your signature, e-mail, details and password.')
