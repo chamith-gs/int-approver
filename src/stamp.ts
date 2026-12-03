@@ -1,5 +1,5 @@
 import './styles/stamp.css'
-import { esc, safeSig } from './ui.ts'
+import { esc, safeSig, sigHtml } from './ui.ts'
 import type { OrderItem } from './types.ts'
 
 export interface StampSource {
@@ -13,7 +13,7 @@ export function stampHtml(o: StampSource): string {
   const col = (title: string, f: 'reg' | 'imp') => {
     const sig = safeSig(o[`regulatory_${f}_sig`]), by = o[`regulatory_${f}_by`]
     return `<div class="stamp-col"><div class="stamp-t">${title}</div>
-      <div class="stamp-sig">${sig ? `<img src="${sig}" alt="seal signature">` : '<span class="stamp-ph">pending</span>'}</div>
+      <div class="stamp-sig">${sig ? sigHtml(sig, `PO #${o.id ?? ''} · ${String(o[`regulatory_${f}_at`] || '').slice(0, 10)}`) : '<span class="stamp-ph">pending</span>'}</div>
       <div class="stamp-who">${by ? esc(o[`regulatory_${f}_by_name`] || by) : '&nbsp;'}</div>
       <div class="stamp-at">${o[`regulatory_${f}_at`] ? esc(String(o[`regulatory_${f}_at`]).slice(0, 16)) : '&nbsp;'}</div>
       <div class="stamp-note">${esc(o[`regulatory_${f}_note`] || '')}</div></div>`

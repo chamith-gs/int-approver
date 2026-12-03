@@ -86,3 +86,8 @@ input:focus, select:focus, textarea:focus { outline:2px solid var(--primary); ou
 .cm-bell { position:fixed; left:14px; bottom:14px; z-index:99990; background:#1e3a8a; color:#fff; border:0; border-radius:999px; padding:8px 14px; font-size:12px; box-shadow:0 4px 12px rgba(15,23,42,.3); }
 @media print { .cm-bell, .cm-toast, .cm-back { display:none !important; } }
 .ord-row .nt { font-size:11px; margin-left:6px; font-weight:600; } .ord-row .nt.new { color:#b91c1c; } .ord-row .nt.ack { color:#166534; }
+
+/* copy-resistant signatures */
+.sigwrap { position:relative; display:inline-flex; align-items:center; justify-content:center; max-width:100%; user-select:none; -webkit-user-select:none; }
+.sigwrap img { pointer-events:none; -webkit-user-drag:none; user-select:none; max-width:100%; }
+.sigwrap::after { content:attr(data-wm); position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font:700 8px/1 Arial,sans-serif; letter-spacing:.03em; color:rgba(90,90,90,.45); transform:rotate(-8deg); white-space:nowrap; pointer-events:none; overflow:hidden; -webkit-print-color-adjust:exact; print-color-adjust:exact; }

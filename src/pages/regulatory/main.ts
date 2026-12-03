@@ -5,7 +5,7 @@ import { LIVE_MS } from '../../config.ts'
 import { startLive } from '../../live.ts'
 import { regNotesHtml, stampHtml } from '../../stamp.ts'
 import { pushUnsubscribe, startNotifications } from '../../notifications.ts'
-import { $, confirmDialog, debounce, esc, openProfile, promptDialog, qsa, roleLabel, safeSig, toast } from '../../ui.ts'
+import { $, confirmDialog, debounce, esc, openProfile, promptDialog, qsa, roleLabel, safeSig, sigHtml, toast } from '../../ui.ts'
 import type { Counts, FlagInput, OrderFull, OrderRow, PageSize, RegTab, User } from '../../types.ts'
 
 const TABS: { key: RegTab; label: string }[] = [
@@ -96,7 +96,7 @@ function markBox(o: OrderFull, nos: Map<number, number>): string {
 function signOff(o: OrderFull): string {
   const one = (t: string, sig: unknown, name: unknown, at: unknown) => {
     const g = safeSig(sig)
-    return `<div class="so"><div class="so-t">${t}</div><div class="so-b">${g ? `<img src="${g}" alt="signature">` : '<span class="ph">—</span>'}</div><div class="so-n">${fmt(name)} <span class="ph">${g && at ? esc(String(at).slice(0, 16)) : ''}</span></div></div>`
+    return `<div class="so"><div class="so-t">${t}</div><div class="so-b">${g ? sigHtml(g, `PO #${o.id} · ${String(at || '').slice(0, 10)}`) : '<span class="ph">—</span>'}</div><div class="so-n">${fmt(name)} <span class="ph">${g && at ? esc(String(at).slice(0, 16)) : ''}</span></div></div>`
   }
   return `<div class="signoff">${one('Prepared by', o.prepared_sig, o.created_by_name || o.prepared_by, o.submitted_at)}${one('Reviewed by', o.reviewed_sig, o.reviewed_by_name, o.reviewed_at)}${one('Approved by', o.approved_sig, o.approved_by_name, o.approved_at)}</div>`
 }

@@ -24,6 +24,12 @@ export function qs<T extends Element = HTMLElement>(sel: string, root: ParentNod
 export const qsa = <T extends Element = HTMLElement>(sel: string, root: ParentNode = document) => [...root.querySelectorAll<T>(sel)]
 export const esc = (s: unknown) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string))
 export const safeSig = (s: unknown): string | null => (typeof s === 'string' && /^data:image\/png;base64,/.test(s)) ? s : null
+/** Signature image that is hard to copy (no drag, no right-click, not selectable) and watermarked with the order and date, so a copy is tied to one order. */
+export const sigHtml = (src: string, wm: string) =>
+  `<span class="sigwrap" data-wm="${esc(wm)}"><img src="${src}" alt="signature" draggable="false"></span>`
+document.addEventListener('contextmenu', e => { if ((e.target as Element | null)?.closest?.('.sigwrap')) e.preventDefault() })
+document.addEventListener('dragstart', e => { if ((e.target as Element | null)?.closest?.('.sigwrap')) e.preventDefault() })
+document.addEventListener('copy', e => { if ((e.target as Element | null)?.closest?.('.sigwrap')) e.preventDefault() })
 export const fmt2 = (n: number) => (Number.isFinite(n) ? Number(n).toFixed(2) : '0.00')
 export const debounce = <A extends unknown[]>(fn: (...a: A) => void, ms: number) => {
   let h: ReturnType<typeof setTimeout> | undefined

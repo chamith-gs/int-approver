@@ -5,7 +5,7 @@ import { ORDER_LIVE_MS } from '../../config.ts'
 import { startLive } from '../../live.ts'
 import { pushUnsubscribe, startNotifications } from '../../notifications.ts'
 import { stampHtml, regNotesHtml } from '../../stamp.ts'
-import { $, confirmDialog, esc, modal, openProfile, promptDialog, qsa, roleLabel, safeSig, showIf, toast } from '../../ui.ts'
+import { $, confirmDialog, esc, modal, openProfile, promptDialog, qsa, roleLabel, safeSig, showIf, sigHtml, toast } from '../../ui.ts'
 import type { Caps, OrderFull, OrderStatus, Perm, Resolution, User } from '../../types.ts'
 import { loadAms, loadProducts, loadStock, wireAdminModals } from './data.ts'
 import { addRow, collect, exportCSV, fill, growAll, initSheet, reapplyReference } from './sheet.ts'
@@ -61,7 +61,7 @@ function refreshUi() {
 function paintSigs(o: OrderFull | null) {
   const set = (k: string, sig: unknown, name: string | null | undefined, at: string | null | undefined) => {
     const s = safeSig(sig)
-    $('sig' + k).innerHTML = s ? `<img src="${s}" alt="signature">` : '<span class="sig-ph">—</span>'
+    $('sig' + k).innerHTML = s ? sigHtml(s, `PO #${o?.id ?? ''} · ${(at || '').slice(0, 10)}`) : '<span class="sig-ph">—</span>'
     $('sig' + k + 'N').textContent = name || ''
     $('sig' + k + 'D').textContent = s && at ? at.slice(0, 16) : ''
   }
