@@ -51,3 +51,7 @@ tr.rm td { text-decoration:line-through; color:#7b8794; }
 .reg-notes { align-self:flex-start; }
 @media (max-width:700px) { table.items { min-width:760px; } .sign-box { width:100%; } .so { width:100%; } }
 @media print { .items-wrap { overflow:visible; } table.items { min-width:0; } }
+.mk-types { display:flex; flex-wrap:wrap; align-items:center; gap:6px 14px; margin-top:4px; font-size:12px; }
+.mk-types label { display:flex; align-items:center; gap:4px; cursor:pointer; }
+.mk-types .mk-date { padding:3px 6px; border:1px solid #b8c2cf; border-radius:6px; font:inherit; font-size:12px; }
+.rn-resolve { margin-top:6px; font-size:12px; color:#1e3a8a; background:#eff6ff; border:1px solid #93c5fd; border-radius:6px; padding:5px 8px; white-space:pre-wrap; overflow-wrap:anywhere; }

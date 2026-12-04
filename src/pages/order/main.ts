@@ -5,6 +5,7 @@ import { ORDER_LIVE_MS } from '../../config.ts'
 import { startLive } from '../../live.ts'
 import { pushUnsubscribe, startNotifications } from '../../notifications.ts'
 import { stampHtml, regNotesHtml } from '../../stamp.ts'
+import logoUrl from '../../assets/gsh-logo.png'
 import { $, confirmDialog, esc, modal, openProfile, promptDialog, qsa, roleLabel, safeSig, showIf, sigHtml, toast } from '../../ui.ts'
 import type { Caps, OrderFull, OrderStatus, Perm, Resolution, User } from '../../types.ts'
 import { loadAms, loadProducts, loadStock, wireAdminModals } from './data.ts'
@@ -68,6 +69,7 @@ function paintSigs(o: OrderFull | null) {
   set('Prep', o?.prepared_sig, o?.created_by_name || o?.prepared_by, o?.submitted_at)
   set('Rev', o?.reviewed_sig, o?.reviewed_by_name, o?.reviewed_at)
   set('App', o?.approved_sig, o?.approved_by_name, o?.approved_at)
+  $('approvedSeal').classList.toggle('on', o?.status === 'approved')
 }
 function paintSeal(o: OrderFull | null) {
   const notes = o ? regNotesHtml(o) : ''
@@ -85,6 +87,7 @@ function paintReturn() {
   let msg = ''
   if (o && o.status === 'draft' && o.reject_reason) msg = 'Returned: ' + o.reject_reason
   else if (o && o.status === 'cancelled') msg = 'This order was cancelled' + (o.cancel_reason ? ': ' + o.cancel_reason : '.')
+  else if (o && o.resolve_note && ['in_review', 'pending_approval'].includes(o.status)) msg = 'Preparer’s note after the regulatory review: ' + o.resolve_note
   else if (o && o.status === 'regulatory_returned' && !returned()) msg = 'Returned from Regulatory — waiting for the preparer to change the ETA or remove the flagged products.'
   $('returnBanner').hidden = !msg; $('returnText').textContent = msg
   const box = $('resolvePanel')
@@ -92,13 +95,14 @@ function paintReturn() {
   const key = String(o.id) + '|' + o.updated_at
   if (key === resolveKey && !box.hidden) return                     // keep what the preparer has typed
   resolveKey = key; box.hidden = false
+  const toApprover = o.regulatory_return_to === 'pending_approval'
   const fl = o.items.filter(i => i.reg_flag_no && !i.removed).sort((a, b) => (a.reg_flag_no || 0) - (b.reg_flag_no || 0))
-  box.innerHTML = `<h3>Returned from Regulatory</h3><p>For each flagged product, change the ETA (the new date must differ) or remove it. Nothing else on the order can be changed. The order then goes to the reviewer.</p>` +
+  box.innerHTML = `<h3>Returned from Regulatory</h3><p>For each flagged product, change the ETA (the new date must differ) or remove it. Nothing else on the order can be changed. The order then goes to ${toApprover ? 'the approver' : 'the reviewer'}.</p>` +
     fl.map(it => `<div class="fl-card" data-id="${it.id}"><div class="fl-head"><b>*${it.reg_flag_no}</b>${esc(it.product_code || '')} <span>${esc(it.description || '')} · current ETA ${esc(it.eta || '—')}</span></div>
       <div class="fl-note">${esc(it.reg_flag_note || '')}</div>
       <div class="fl-opts"><label><input type="radio" name="fl${it.id}" value="eta"> Change ETA to <input type="date" class="fl-date" value="${esc(it.eta || '')}"></label>
       <label><input type="radio" name="fl${it.id}" value="remove"> Remove this product</label></div></div>`).join('') +
-    `<div class="fl-msg" id="flMsg"></div><div class="fl-actions"><button class="go" id="flGo" type="button">Send to reviewer…</button><button class="cancel" id="flCancel" type="button">Cancel this order…</button></div>`
+    `<label class="fl-nl" for="flNote">Note (required) — kept for Regulatory and seen by the ${toApprover ? 'approver' : 'reviewer'}</label><textarea class="fl-text" id="flNote" rows="2" maxlength="500" placeholder="e.g. Supplier confirmed the new shipment date"></textarea><div class="fl-msg" id="flMsg"></div><div class="fl-actions"><button class="go" id="flGo" type="button">Send to ${toApprover ? 'approver' : 'reviewer'}…</button><button class="cancel" id="flCancel" type="button">Cancel this order…</button></div>`
   box.querySelectorAll<HTMLInputElement>('.fl-date').forEach(d => { d.onfocus = () => { const r = d.closest('.fl-card')!.querySelector<HTMLInputElement>('input[value=eta]'); if (r) r.checked = true } })
   $('flGo').onclick = () => void resolveNow()
   $('flCancel').onclick = () => void cancelNow()
@@ -117,14 +121,16 @@ async function resolveNow() {
       out.push({ item_id: id, action: 'eta', eta })
     }
   }
+  const note = ($('flNote') as HTMLTextAreaElement).value.trim()
+  if (!note) { $('flMsg').textContent = 'Add a note for Regulatory about your decisions.'; return }
   $('flMsg').textContent = ''
   const all = out.length === qsa('#resolvePanel .fl-card').length && out.every(r => r.action === 'remove') && cur.items.filter(i => !i.removed).length === out.length
   const ok = all
     ? await confirmDialog('Cancel order', 'Every product on this order would be removed, so the whole order will be cancelled and archived.', 'Cancel order', true)
-    : await confirmDialog('Send to reviewer', 'Your decisions are recorded and the order goes to the reviewer. It will not return to Regulatory. Your password is needed.', 'Send')
+    : await confirmDialog(cur.regulatory_return_to === 'pending_approval' ? 'Send to approver' : 'Send to reviewer', `Your decisions and note are recorded and the order goes to the ${cur.regulatory_return_to === 'pending_approval' ? 'approver' : 'reviewer'}. It will not return to Regulatory. Your password is needed.`, 'Send')
   if (!ok) return
   busy = true
-  try { const r = await Api.resolveRegulatory(cur.id, out); leaveTo(listUrl(r.status === 'cancelled' ? 'cancelled' : 'in_review'), r.status === 'cancelled' ? `Order #${cur.id} cancelled` : `Order #${cur.id} sent to the reviewer`) }
+  try { const r = await Api.resolveRegulatory(cur.id, out, note); leaveTo(listUrl(r.status === 'cancelled' ? 'cancelled' : r.status), r.status === 'cancelled' ? `Order #${cur.id} cancelled` : `Order #${cur.id} sent to the ${r.status === 'pending_approval' ? 'approver' : 'reviewer'}`) }
   catch (e) { toast((e as Error).message, true) } finally { busy = false }
 }
 async function cancelNow() {
@@ -294,6 +300,7 @@ function wire() {
 }
 
 async function boot() {
+  ($('printLogo') as HTMLImageElement).src = logoUrl
   const m = await Api.me()
   me = m.user; caps = m.caps
   if (me.must_change_password) return goHome()

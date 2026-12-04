@@ -5,7 +5,7 @@ export type Role =
   | 'executive_finance' | 'manager_finance' | 'director_finance' | 'super_admin'
 
 export type OrderStatus = 'draft' | 'pending_regulatory' | 'regulatory_returned' | 'in_review' | 'pending_approval' | 'approved' | 'rejected' | 'cancelled'
-export type RegTab = 'pending' | 'pending_import' | 'pending_registration' | 'approved' | 'returned' | 'actioned' | 'rejected'
+export type RegTab = 'pending' | 'check' | 'reviewed' | 'returned' | 'actioned' | 'approved' | 'rejected'
 export type PageSize = 10 | 20 | 50
 
 export interface User {
@@ -120,6 +120,8 @@ export interface OrderFull extends OrderRow {
   approver_note_ack_at: string | null
   cancelled_at?: string | null
   cancel_reason?: string | null
+  resolve_note?: string | null
+  regulatory_return_to?: string | null
   items: OrderItem[]
   events: OrderEvent[]
   order_notes: OrderNote[]

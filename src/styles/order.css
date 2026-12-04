@@ -125,3 +125,14 @@
 
 .banner.warn-b { background:#fef2f2; border-color:#fca5a5; color:#991b1b; }
 .seal { display:flex; gap:12px; align-items:flex-start; flex-wrap:wrap; }
+
+/* print only: company logo (top left) and the red APPROVED seal */
+.print-logo, .approved-seal { display:none; }
+@media print {
+  .sheet-header { display:flex; align-items:center; gap:14px; margin-bottom:10px; }
+  .print-logo { display:block; height:.62in; width:auto; }
+  .approved-seal.on { display:flex; align-items:center; justify-content:center; flex:0 0 auto; width:1.05in; height:1.05in; box-sizing:border-box; border:3px solid #c40000; border-radius:50%;
+    box-shadow:inset 0 0 0 2px #fff, inset 0 0 0 3.5px #c40000; color:#c40000; font:800 13px/1 Arial,sans-serif; letter-spacing:.08em; transform:rotate(-12deg); margin:0 0 0 12px; align-self:center; opacity:.88; }
+}
+.resolve-panel textarea.fl-text { width:100%; box-sizing:border-box; border:1px solid #fca5a5; border-radius:6px; padding:6px 8px; font:inherit; font-size:12px; margin:2px 0 6px; resize:vertical; }
+.resolve-panel label.fl-nl { display:block; font-size:12px; font-weight:700; color:#7f1d1d; }

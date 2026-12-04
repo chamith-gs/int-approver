@@ -44,7 +44,7 @@ async function showApps(me: User, caps: Caps, emailRequired: boolean) {
     startLive(async () => {
       const c = await Api.counts()
       const n = me.role === 'regulatory'
-        ? c.reg_tabs.pending + c.reg_tabs.pending_import + c.reg_tabs.pending_registration
+        ? c.reg_tabs.pending + c.reg_tabs.check
         : act.reduce((s, k) => s + (c.counts[k] || 0), 0)
       const card = document.getElementById(me.role === 'regulatory' ? 'cardReg' : 'cardPo')
       const b = card?.querySelector<HTMLElement>('.badge')

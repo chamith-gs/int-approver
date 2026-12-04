@@ -4,24 +4,25 @@ import { goHome, logout, ss, startIdleWatch } from '../../auth.ts'
 import { LIVE_MS } from '../../config.ts'
 import { startLive } from '../../live.ts'
 import { regNotesHtml, stampHtml } from '../../stamp.ts'
+import { blankMark, checkMark, composeNote, parseNote, type MarkNote } from '../../regnote.ts'
 import { pushUnsubscribe, startNotifications } from '../../notifications.ts'
 import { $, confirmDialog, debounce, esc, openProfile, promptDialog, qsa, roleLabel, safeSig, sigHtml, toast } from '../../ui.ts'
 import type { Counts, FlagInput, OrderFull, OrderRow, PageSize, RegTab, User } from '../../types.ts'
 
 const TABS: { key: RegTab; label: string }[] = [
-  { key: 'pending', label: 'Pending' }, { key: 'pending_import', label: 'Pending Import' }, { key: 'pending_registration', label: 'Pending Registration' },
-  { key: 'returned', label: 'Returned to user' }, { key: 'actioned', label: 'User actioned' },
+  { key: 'pending', label: 'Pending' }, { key: 'check', label: 'Imports/Registration Check' }, { key: 'reviewed', label: 'Reviewed' },
+  { key: 'returned', label: 'Returned to User' }, { key: 'actioned', label: 'User Actioned' },
   { key: 'approved', label: 'Approved' }, { key: 'rejected', label: 'Rejected' },
 ]
-const NEEDS_ACTION: RegTab[] = ['pending', 'pending_import', 'pending_registration']
+const NEEDS_ACTION: RegTab[] = ['pending', 'check']
 
 let me: User, cur: OrderFull | null = null, baseline = ''
 let tab: RegTab = 'pending', page = 1, size: PageSize = 10, query = '', from = '', to = ''
 let rows: OrderRow[] = [], total = 0, totalPages = 1, counts: Counts | null = null
 let seq = 0
 /* the marks being edited: product row id -> note. Kept outside the DOM so a live refresh can never lose them. */
-let marks = new Map<number, string>(), marksDirty = false
-const loadMarks = (o: OrderFull) => { marks = new Map(o.items.filter(i => i.reg_flag_no && !i.removed).map(i => [i.id as number, i.reg_flag_note || ''])); marksDirty = false }
+let marks = new Map<number, MarkNote>(), marksDirty = false
+const loadMarks = (o: OrderFull) => { marks = new Map(o.items.filter(i => i.reg_flag_no && !i.removed).map(i => [i.id as number, parseNote(i.reg_flag_note || '')])); marksDirty = false }
 const canMark = (o: OrderFull) => canSign() && o.status === 'pending_regulatory'
 /** *n numbers by sheet order among the ticked rows */
 const markNo = (o: OrderFull) => { const m = new Map<number, number>(); let n = 0; for (const i of o.items) if (!i.removed && marks.has(i.id as number)) m.set(i.id as number, ++n); return m }
@@ -85,12 +86,19 @@ function signBox(o: OrderFull, slot: 'reg' | 'imp'): string {
     <input type="text" maxlength="200" placeholder="Note (optional, one line)" data-note="${slot}" ${blocked ? 'disabled' : ''}>
     <button data-sign="${slot}" class="btn ok" ${blocked ? 'disabled title="The same person cannot sign both slots"' : ''}>${blocked ? 'You signed the other slot' : 'Sign'}</button></div>`
 }
+/** note text + optional Registration / Import License expiry dates for one ticked product */
+function markFields(id: number): string {
+  const m = marks.get(id) || blankMark()
+  return `<textarea class="mk-note" data-item="${id}" rows="2" maxlength="400" placeholder="Required — e.g. registration expires before the ETA">${esc(m.text)}</textarea>
+    <div class="mk-types"><label><input type="checkbox" class="mk-type" data-item="${id}" data-kind="reg" ${m.reg ? 'checked' : ''}> Registration</label>${m.reg ? `<input type="date" class="mk-date" data-item="${id}" data-kind="reg" value="${esc(m.regDate)}" aria-label="Registration expiry date">` : ''}
+    <label><input type="checkbox" class="mk-type" data-item="${id}" data-kind="imp" ${m.imp ? 'checked' : ''}> Import License</label>${m.imp ? `<input type="date" class="mk-date" data-item="${id}" data-kind="imp" value="${esc(m.impDate)}" aria-label="Import License expiry date">` : ''}</div>`
+}
 /** the red box: one mandatory note per ticked product, in sheet order */
 function markBox(o: OrderFull, nos: Map<number, number>): string {
   const rows = o.items.filter(i => nos.has(i.id as number))
   if (!rows.length) return '<div class="reg-notes empty-n"><div class="rn-h">Regulatory notes</div><div class="rn-t" style="font-weight:400">No products marked. If nothing is marked, the order goes on to the reviewer after both seals.</div></div>'
   return `<div class="reg-notes"><div class="rn-h">Regulatory notes</div>${rows.map(i => `<div class="rn"><b class="rn-no">*${nos.get(i.id as number)}</b><div style="flex:1"><div class="rn-p">${fmt(i.product_code)}${i.description ? ' · ' + fmt(i.description) : ''}</div>
-    <textarea class="mk-note" data-item="${i.id}" rows="2" maxlength="500" placeholder="Required — e.g. registration expires 30 Jun, before the ETA">${esc(marks.get(i.id as number) || '')}</textarea></div></div>`).join('')}</div>`
+    ${markFields(i.id as number)}</div></div>`).join('')}</div>`
 }
 /** who prepared / reviewed / approved: same sign-off boxes as the order sheet, so the printout is complete */
 function signOff(o: OrderFull): string {
@@ -118,9 +126,10 @@ function renderDetail() {
       return `<tr class="${i.removed ? 'rm' : ''}">${mk ? `<td><input type="checkbox" class="mk" data-item="${i.id}" ${marks.has(i.id as number) ? 'checked' : ''} aria-label="Does not meet requirements"></td>` : ''}<td>${no ? `<b class="flag-mark">*${no}</b> ` : ''}${fmt(i.product_code)}</td><td>${fmt(i.description)}</td><td>${fmt(i.packs)}</td><td class="n">${numFmt(i.price)}</td>${ship ? `<td class="n">${numFmt(i.shipping)}</td>` : ''}<td class="n">${numFmt(i.quantity)}</td><td class="n">${numFmt(i.total)}</td><td class="n">${numFmt(i.ams)}</td><td>${fmt(i.free_goods)}</td><td>${fmt(i.urgency)}</td><td>${fmt(i.eta)}</td></tr>` }).join('')}
     </tbody></table></div>
     <div class="notes"><b style="font-size:9px;text-transform:uppercase;color:var(--muted)">Notes</b> ${fmt(o.notes)}</div>
+    ${o.resolve_note ? `<div class="rn-resolve"><b>Preparer’s note after the return:</b> ${esc(o.resolve_note)}</div>` : ''}
     <div class="stamp-row" style="margin-top:12px">${stampHtml(o)}${mk ? markBox(o, nos) : regNotesHtml(o)}<div class="sign-panel">${signBox(o, 'reg')}${signBox(o, 'imp')}</div></div>
     ${signOff(o)}
-    ${mk ? `<div class="mk-bar"><span class="hint">Tick every product that does not meet the requirements (missing registration or import licence). A note is required for each.</span><button class="btn" id="bSaveMarks" ${marksDirty ? '' : 'disabled'}>Save marks</button>${o.items.length ? '<button class="btn bad" id="bRejectAll">Reject whole order…</button>' : ''}</div>` : ''}
+    ${mk ? `<div class="mk-bar"><span class="hint">Tick every product that does not meet the requirements. A note is required for each; tick Registration and/or Import License to add the expiry date to the note.</span><button class="btn" id="bSaveMarks" ${marksDirty ? '' : 'disabled'}>Save marks</button>${o.items.length ? '<button class="btn bad" id="bRejectAll">Reject whole order…</button>' : ''}</div>` : ''}
     ${o.status === 'pending_regulatory' ? (canSign() ? '<div class="sign-warn">⚠ Signing stamps your signature and the date on this order and is recorded against your employee number. Two different people must sign the two slots.</div>' : '<div class="sign-warn">View only. Only Regulatory users can sign.</div>') : ''}`
   qsa<HTMLInputElement>('[data-note]').forEach(i => { if (keep[i.dataset.note || '']) i.value = keep[i.dataset.note || ''] })
 }
@@ -143,10 +152,13 @@ async function live() {
   toast(`Order #${o.id} was updated`)
 }
 
-const flagInputs = (o: OrderFull): FlagInput[] => o.items.filter(i => !i.removed && marks.has(i.id as number)).map(i => ({ item_id: i.id as number, note: (marks.get(i.id as number) || '').trim() }))
+const flagInputs = (o: OrderFull): FlagInput[] => o.items.filter(i => !i.removed && marks.has(i.id as number)).map(i => ({ item_id: i.id as number, note: composeNote(marks.get(i.id as number) || blankMark()) }))
 function marksValid(o: OrderFull): boolean {
-  const bad = flagInputs(o).find(f => !f.note)
-  if (bad) { toast('Every marked product needs a note.', true); document.querySelector<HTMLTextAreaElement>(`.mk-note[data-item="${bad.item_id}"]`)?.focus(); return false }
+  for (const i of o.items) {
+    if (i.removed || !marks.has(i.id as number)) continue
+    const e = checkMark(marks.get(i.id as number) || blankMark())
+    if (e) { toast(e, true); document.querySelector<HTMLElement>(`.mk-note[data-item="${i.id}"]`)?.focus(); return false }
+  }
   return true
 }
 async function saveMarks(): Promise<boolean> {
@@ -193,13 +205,20 @@ function wire() {
   $('bRefresh').onclick = () => void live().catch(e => toast((e as Error).message, true))
   $('list').addEventListener('click', e => { const r = (e.target as HTMLElement).closest<HTMLElement>('.reg-row'); if (r) openOrder(r.dataset.id!).then(() => window.scrollTo({ top: document.body.scrollHeight / 3, behavior: 'smooth' })).catch(err => toast((err as Error).message, true)) })
   $('detail').addEventListener('change', e => {
-    const t = e.target as HTMLInputElement; if (!t.classList?.contains('mk') || !cur) return
-    const id = Number(t.dataset.item); if (t.checked) marks.set(id, marks.get(id) || ''); else marks.delete(id)
+    const t = e.target as HTMLInputElement
+    if (t.classList?.contains('mk-type') || t.classList?.contains('mk-date')) {                  // Registration / Import License tick, or an expiry date
+      const m = marks.get(Number(t.dataset.item)); if (!m) return
+      const k = t.dataset.kind as 'reg' | 'imp'
+      if (t.classList.contains('mk-type')) { m[k] = t.checked; marksDirty = true; renderDetail() } else { m[k === 'reg' ? 'regDate' : 'impDate'] = t.value; marksDirty = true; const b = document.getElementById('bSaveMarks') as HTMLButtonElement | null; if (b) b.disabled = false }
+      return
+    }
+    if (!t.classList?.contains('mk') || !cur) return
+    const id = Number(t.dataset.item); if (t.checked) marks.set(id, marks.get(id) || blankMark()); else marks.delete(id)
     marksDirty = true; renderDetail(); if (t.checked) document.querySelector<HTMLTextAreaElement>(`.mk-note[data-item="${id}"]`)?.focus()
   })
   $('detail').addEventListener('input', e => {
     const t = e.target as HTMLTextAreaElement; if (!t.classList?.contains('mk-note')) return
-    marks.set(Number(t.dataset.item), t.value); if (!marksDirty) { marksDirty = true; const b = document.getElementById('bSaveMarks') as HTMLButtonElement | null; if (b) b.disabled = false }
+    const mk = marks.get(Number(t.dataset.item)); if (mk) mk.text = t.value; if (!marksDirty) { marksDirty = true; const b = document.getElementById('bSaveMarks') as HTMLButtonElement | null; if (b) b.disabled = false }
   })
   $('detail').addEventListener('click', e => { const el = e.target as HTMLElement
     if (el.closest('#bSaveMarks')) void saveMarks().then(ok => { if (ok) toast('Marks saved') })

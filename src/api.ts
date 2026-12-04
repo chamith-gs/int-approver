@@ -100,7 +100,7 @@ export const Api = {
   regulatorySign: (id: number, slot: 'reg' | 'imp', note: string) =>
     api<{ status: OrderStatus }>(`/orders/${id}/regulatory-sign`, 'PATCH', { slot, note }),
   regulatoryFlags: (id: number, flags: FlagInput[]) => api<{ id: number }>(`/orders/${id}/regulatory-flags`, 'PUT', { flags }),
-  resolveRegulatory: (id: number, resolutions: Resolution[]) => api<{ status: OrderStatus }>(`/orders/${id}/resolve-regulatory`, 'PATCH', { resolutions }),
+  resolveRegulatory: (id: number, resolutions: Resolution[], note: string) => api<{ status: OrderStatus }>(`/orders/${id}/resolve-regulatory`, 'PATCH', { resolutions, note }),
   cancel: (id: number, reason: string) => api<{ status: OrderStatus }>(`/orders/${id}/cancel`, 'PATCH', { reason }),
   ackNote: (id: number) => api(`/orders/${id}/ack-note`, 'PATCH', {}),
   addNote: (id: number, note: string) => api(`/orders/${id}/notes`, 'POST', { note }),
