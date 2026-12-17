@@ -29,6 +29,7 @@ export interface NotesSource { status: string; cancel_reason?: string | null; it
 const flagged = (items: OrderItem[]) => items.filter(i => i.reg_flag_no).sort((a, b) => (a.reg_flag_no || 0) - (b.reg_flag_no || 0))
 /** what the preparer decided about one flagged row (shown to everyone, including Regulatory) */
 export function decisionText(o: NotesSource, it: OrderItem): string {
+  if (it.resolution === 'eta' && it.resolution_eta_from === it.resolution_eta_to) return 'Ignored by the preparer: proceeding as is (ETA ' + (it.resolution_eta_to || it.eta || '—') + ')'
   if (it.resolution === 'eta') return `ETA changed ${it.resolution_eta_from || '—'} → ${it.resolution_eta_to || it.eta || '—'}`
   if (it.resolution === 'removed') return 'Product removed from the order'
   if (o.status === 'cancelled') return 'Order cancelled by the preparer'

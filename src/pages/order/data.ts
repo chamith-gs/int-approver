@@ -3,7 +3,7 @@ import { $, esc } from '../../ui.ts'
 
 /* Reference data used by the sheet: products (autocomplete), AMS, stock — and the admin uploads that feed them. */
 
-export interface ProductRef { code: string; description: string; packs: string; cl: string; dl: string }
+export interface ProductRef { code: string; description: string; packs: string; cl: string; dl: string; cif: number | null; cif_currency: string | null }
 export let PRODUCTS: ProductRef[] = []
 let AMS_MAP = new Map<string, { avg: number }>(), AMS_MONTHS: string[] = []
 let STK_MAP = new Map<string, { available_qty: number }>(), STK_DATE = ''
@@ -17,7 +17,7 @@ export async function loadProducts() {
   try {
     PRODUCTS = (await Api.products()).map(p => {
       const code = p.product_code || '', description = p.description || ''
-      return { code, description, packs: p.pack || '', cl: code.toLowerCase(), dl: description.toLowerCase() }
+      return { code, description, packs: p.pack || '', cl: code.toLowerCase(), dl: description.toLowerCase(), cif: p.cif ?? null, cif_currency: p.cif_currency || null }
     })
   } catch { PRODUCTS = [] }
 }
@@ -148,10 +148,11 @@ export function wireAdminModals(onChanged: () => void) {
   const pmMsg = (t: string, k = '') => setMsg('pmMsg', t, k)
   const inp = (id: string) => $<HTMLInputElement>(id)
   const closeList = () => { $('pmList').style.display = 'none' }
-  const form = () => ({ product_code: inp('pmCode').value.trim(), description: inp('pmDesc').value.trim(), pack: inp('pmPacks').value.trim() })
-  const clear = () => { selected = null; for (const id of ['pmSearch', 'pmCode', 'pmDesc', 'pmPacks']) inp(id).value = ''; $<HTMLButtonElement>('pmUpdateBtn').disabled = true; closeList(); pmMsg('') }
+  const form = () => ({ product_code: inp('pmCode').value.trim(), description: inp('pmDesc').value.trim(), pack: inp('pmPacks').value.trim(), cif: inp('pmCif').value.trim(), cif_currency: $<HTMLSelectElement>('pmCur').value })
+  const clear = () => { selected = null; for (const id of ['pmSearch', 'pmCode', 'pmDesc', 'pmPacks', 'pmCif']) inp(id).value = ''; $<HTMLSelectElement>('pmCur').value = 'USD'; $<HTMLButtonElement>('pmUpdateBtn').disabled = true; closeList(); pmMsg('') }
   const select = (p: ProductRef) => {
     selected = p; inp('pmSearch').value = p.code; inp('pmCode').value = p.code; inp('pmDesc').value = p.description; inp('pmPacks').value = p.packs
+    inp('pmCif').value = p.cif == null ? '' : String(p.cif); if (p.cif_currency) $<HTMLSelectElement>('pmCur').value = p.cif_currency
     $<HTMLButtonElement>('pmUpdateBtn').disabled = false; closeList(); pmMsg('')
   }
   $('bProducts').onclick = () => { clear(); openModal('pmModal'); inp('pmSearch').focus() }
@@ -175,4 +176,26 @@ export function wireAdminModals(onChanged: () => void) {
     const r = form(); if (!r.product_code) return pmMsg('Code required.', 'err')
     try { await Api.productSave(r); await loadProducts(); clear(); pmMsg('✓ Added.', 'ok') } catch (e) { pmMsg((e as Error).message, 'err') }
   }
+
+  /* Products file: Product Code, Description, Packs, CIF, Currency (CIF and Currency optional; a blank CIF keeps the one on file) */
+  inp('pmFile').addEventListener('change', async e => {
+    const f = (e.target as HTMLInputElement).files?.[0]; if (!f) return
+    pmMsg('Reading ' + f.name + '…')
+    try {
+      const all = nonEmpty(await readRows(f))
+      if (all.length < 2) throw new Error('The file has no data rows.')
+      const head = all[0].map(c => cell(c).toLowerCase())
+      if (!/^product\s*code$/.test(head[0] || '')) throw new Error('Wrong structure. First column must be "Product Code".')
+      const at = (re: RegExp) => head.findIndex(h => re.test(h))
+      const iD = at(/^desc/), iP = at(/^pack/), iC = at(/^cif/), iU = at(/^cur/)
+      const rows = all.slice(1).map(r => ({
+        product_code: cell(r[0]), description: iD >= 0 ? cell(r[iD]) : '', pack: iP >= 0 ? cell(r[iP]) : '',
+        cif: iC >= 0 ? cell(r[iC]).replace(/,/g, '') : '', cif_currency: iU >= 0 ? cell(r[iU]).toUpperCase() : '',
+      })).filter(r => r.product_code)
+      if (!rows.length) throw new Error('No data rows.')
+      for (let i = 0; i < rows.length; i += 2000) { pmMsg(`Saving ${Math.min(i + 2000, rows.length)} of ${rows.length}…`); await Api.productsBulk(rows.slice(i, i + 2000)) }
+      await loadProducts(); pmMsg(`✓ ${rows.length} products saved.`, 'ok')
+    } catch (err) { pmMsg((err as Error).message, 'err') }
+    finally { (e.target as HTMLInputElement).value = '' }
+  })
 }

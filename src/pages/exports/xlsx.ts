@@ -35,7 +35,7 @@ const ITEM_ONLY: Col[] = [
   { header: 'Product Code', key: 'product_code', width: 14 }, { header: 'Description', key: 'description', width: 34 }, { header: 'Packs', key: 'packs', width: 10 },
   { header: 'Price', key: 'price', width: 11, fmt: MONEY }, { header: 'Shipping', key: 'shipping', width: 11, fmt: MONEY }, { header: 'On Hand', key: 'on_hand', width: 10, fmt: QTY },
   { header: 'SDQ', key: 'sdq', width: 9, fmt: QTY }, { header: 'Quantity', key: 'quantity', width: 10, fmt: QTY }, { header: 'Line Total', key: 'total', width: 14, fmt: MONEY },
-  { header: 'AMS', key: 'ams', width: 9, fmt: QTY }, { header: 'Stock Duration', key: 'stock_duration', width: 10, fmt: '0.0' }, { header: 'Free Goods', key: 'free_goods', width: 14 },
+  { header: 'AMS', key: 'ams', width: 9, fmt: QTY }, { header: 'Projected AMS', key: 'projected_ams', width: 10, fmt: QTY }, { header: 'Stock Duration', key: 'stock_duration', width: 10, fmt: '0.0' }, { header: 'Free Goods', key: 'free_goods', width: 14 },
   { header: 'Urgency', key: 'urgency', width: 12 }, { header: 'ETA', key: 'eta', width: 12, fmt: 'yyyy-mm-dd' },
 ]
 const DATE_KEYS = new Set(['order_date', 'eta']), STAMP_KEYS = new Set(['reviewed_at', 'approved_at', 'regulatory_reg_at', 'regulatory_imp_at', 'approver_note_ack_at'])
@@ -146,7 +146,7 @@ export async function buildPrint(X: typeof ExcelJS, orders: ExportPrintOrder[], 
       views: [{ showGridLines: false }],
     })
     const showShip = o.items.some(i => i.shipping != null)
-    const heads = ['Product Code', 'Description', 'Packs', 'Price', ...(showShip ? ['Shipping'] : []), 'On Hand', 'SDQ', 'Quantity', 'Total', 'AMS', 'Stock Duration', 'Free Goods', 'Urgency', 'ETA']
+    const heads = ['Product Code', 'Description', 'Packs', 'Price', ...(showShip ? ['Shipping'] : []), 'On Hand', 'SDQ', 'Quantity', 'Total', 'AMS', 'Projected AMS', 'Stock Duration', 'Free Goods', 'Urgency', 'ETA']
     ws.columns = [14, 34, 10, 11, ...(showShip ? [11] : []), 10, 9, 10, 14, 9, 10, 14, 12, 12].map(w => ({ width: w }))
     const NC = heads.length, col = (k: string) => heads.indexOf(k) + 1
     ws.mergeCells(1, 1, 1, NC)
@@ -180,7 +180,7 @@ export async function buildPrint(X: typeof ExcelJS, orders: ExportPrintOrder[], 
     const firstItem = row + 1
     for (const it of o.items) {
       row++
-      const vals = [it.product_code, it.description, it.packs, it.price, ...(showShip ? [it.shipping] : []), it.on_hand, it.sdq, it.quantity, it.total, it.ams, it.stock_duration, it.free_goods, it.urgency, dt(it.eta)]
+      const vals = [it.product_code, it.description, it.packs, it.price, ...(showShip ? [it.shipping] : []), it.on_hand, it.sdq, it.quantity, it.total, it.ams, it.projected_ams, it.stock_duration, it.free_goods, it.urgency, dt(it.eta)]
       const r = ws.getRow(row)
       vals.forEach((v, i) => { const c = r.getCell(i + 1); c.value = (v ?? null) as ExcelJS.CellValue; c.border = { bottom: { style: 'hair' }, left: { style: 'hair' }, right: { style: 'hair' } }; c.alignment = { vertical: 'top', wrapText: i === 1 || i === col('Free Goods') - 1 } })
       if (it.reg_flag_no) r.getCell(1).value = { richText: [{ text: `*${it.reg_flag_no} `, font: { bold: true, color: { argb: 'FFDC2626' } } }, { text: String(it.product_code ?? '') }] }

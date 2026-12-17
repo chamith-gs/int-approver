@@ -1,7 +1,7 @@
 import { API_BASE, APP_ID } from './config.ts'
 import { getToken, logout, goHome, recentToken, recentFresh } from './auth.ts'
 import type {
-  AmsResponse, Counts, ExportPage, ExportParams, FlagInput, Resolution, LoginResponse, MeResponse, OrderFull, OrderSave, OrdersPage, Perm, Product, Reviewer,
+  AmsResponse, Counts, ExportPage, ExportParams, FlagInput, Resolution, LoginResponse, MeResponse, OrderFull, OrderSave, OrdersPage, Perm, Product, RegInfo, Reviewer,
   SessionResponse, StockResponse, ManagedUser, OrderStatus, RegTab, PageSize,
 } from './types.ts'
 
@@ -111,7 +111,9 @@ export const Api = {
   userPatch: (emp: string, b: Record<string, unknown>) => api('/users/' + encodeURIComponent(emp), 'PATCH', b),
 
   products: () => api<{ products: Product[] }>('/products').then(r => r.products),
-  productSave: (p: { product_code: string; description: string; pack: string }) => api('/products', 'POST', p),
+  productSave: (p: { product_code: string; description: string; pack: string; cif?: string; cif_currency?: string }) => api('/products', 'POST', p),
+  productsBulk: (rows: { product_code: string; description: string; pack: string; cif?: string | number; cif_currency?: string }[]) => api('/products/bulk', 'POST', { rows }),
+  regulatoryDetails: (id: number, details: { item_id: number; info: RegInfo | null }[]) => api(`/orders/${id}/regulatory-details`, 'PATCH', { details }),
   ams: () => api<AmsResponse>('/ams'),
   amsSave: (months: string[], rows: { part_no: string; vals: number[] }[]) => api('/ams', 'POST', { months, rows }),
   stock: () => api<StockResponse>('/stock/latest'),

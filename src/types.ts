@@ -78,6 +78,8 @@ export interface OrderItem {
   quantity: number | null
   total: number | null
   ams: number | null
+  projected_ams?: number | null
+  reg_info?: string | null      // JSON of RegInfo, written by Regulatory
   stock_duration: number | null
   free_goods: string | null
   urgency: string | null
@@ -137,7 +139,7 @@ export interface ManagedUser {
   emp: string; name: string; designation: string | null; role: Role; division: string | null
   email: string | null; is_active: number; locked_until: string | null
 }
-export interface Product { product_code: string; description: string | null; pack: string | null }
+export interface Product { product_code: string; description: string | null; pack: string | null; cif: number | null; cif_currency: string | null }
 export interface AmsResponse { months: string[]; updated_at: string | null; ams: { part_no: string; vals: number[]; avg: number }[] }
 export interface StockResponse { stock_date: string | null; stock: { product_code: string; available_qty: number }[] }
 
@@ -152,7 +154,7 @@ export interface ExportOrderRow {
 }
 export interface ExportItemRow extends ExportOrderRow {
   item_id: number; product_code: string | null; description: string | null; packs: string | null; price: number | null; shipping: number | null
-  on_hand: number | null; sdq: number | null; quantity: number | null; total: number | null; ams: number | null; stock_duration: number | null
+  on_hand: number | null; sdq: number | null; quantity: number | null; total: number | null; ams: number | null; projected_ams: number | null; stock_duration: number | null
   free_goods: string | null; urgency: string | null; eta: string | null
 }
 export type ExportPrintOrder = Omit<OrderFull, 'events' | 'order_notes'>
@@ -160,4 +162,7 @@ export interface ExportParams { kind: 'summary' | 'print'; scope?: 'orders' | 'i
 export interface ExportPage extends PageMeta { rows?: (ExportOrderRow | ExportItemRow)[]; orders?: ExportPrintOrder[]; signatures?: Record<string, string> }
 
 export interface FlagInput { item_id: number; note: string }
-export type Resolution = { item_id: number; action: 'eta'; eta: string } | { item_id: number; action: 'remove' }
+export type Resolution = { item_id: number; action: 'eta'; eta: string } | { item_id: number; action: 'remove' } | { item_id: number; action: 'ignore' }
+
+/** Optional per-product details typed by Regulatory (brand, NMRA, COR and Import License numbers with validity dates) */
+export interface RegInfo { brand?: string; nmra?: string; cor_no?: string; cor_from?: string; cor_to?: string; il_no?: string; il_from?: string; il_to?: string }

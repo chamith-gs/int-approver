@@ -47,11 +47,12 @@ export function addRow(data: { code?: string | null; description?: string | null
     <td class="c-packs" data-label="Packs"><textarea class="packs-input" rows="1"></textarea></td>
     <td class="num c-price price-td" data-label="Price"><input type="number" step="0.01" class="cif-input num"></td>
     <td class="num c-ship ship-col" data-label="Shipping"><input type="number" step="0.01" class="ship-input num"></td>
-    <td class="num c-onhand" data-label="On Hand"><input type="text" class="onhand-input num"></td>
+    <td class="num c-onhand" data-label="On Hand"><input type="text" class="onhand-input num" readonly tabindex="-1" title="From the uploaded stock; cannot be edited"></td>
     <td class="num c-sdq" data-label="SDQ"><input type="text" class="sdq-input num"></td>
     <td class="num c-qty" data-label="Qty"><input type="number" step="1" class="qty-input num"></td>
     <td class="calc total-cell c-total" data-label="Total">—</td>
-    <td class="num c-ams" data-label="AMS"><input type="number" step="0.01" class="ams-input num"></td>
+    <td class="num c-ams" data-label="AMS"><input type="text" class="ams-input num" readonly tabindex="-1" title="From the uploaded AMS; cannot be edited"></td>
+    <td class="num c-pams" data-label="Projected AMS"><input type="number" step="0.01" min="0" class="pams-input num"></td>
     <td class="calc dur-cell c-dur" data-label="Stock Duration">—</td>
     <td class="c-free" data-label="Free Goods"><textarea class="free-goods-input" rows="1"></textarea></td>
     <td class="c-urg" data-label="Urgency">
@@ -83,7 +84,11 @@ export function recalcRow(tr: HTMLTableRowElement) {
   const onhand = numOf(cellEl(tr, '.onhand-input')), sdq = numOf(cellEl(tr, '.sdq-input')), ams = numOf(cellEl(tr, '.ams-input'))
   const hasTotal = cellEl(tr, '.cif-input').value !== '' && cellEl(tr, '.qty-input').value !== ''
   cellEl(tr, '.total-cell').textContent = hasTotal ? fmt2((price + ship) * qty) : '—'
-  cellEl(tr, '.dur-cell').textContent = ams > 0 ? fmt2((sdq + onhand) / ams) : 'N/A'
+  const pams = numOf(cellEl(tr, '.pams-input')), dur = cellEl(tr, '.dur-cell')
+  const d1 = ams > 0 ? fmt2((sdq + onhand) / ams) : 'N/A'
+  tr.dataset.d1 = ams > 0 ? String((sdq + onhand) / ams) : ''
+  /* both numbers when Projected AMS is filled in: "AMS-based | Projected-based"; the projected part stays empty otherwise */
+  dur.innerHTML = pams > 0 ? `<span class="d1">${d1}</span> | <span class="d2">${fmt2((sdq + onhand) / pams)}</span>` : d1
 }
 export function recalcTotal() {
   let sum = 0
@@ -111,6 +116,11 @@ function acShow(input: HTMLInputElement, tr: HTMLTableRowElement, kind: 'code' |
   acList.innerHTML = m.map((p, i) => `<div data-idx="${i}"><span class="code">${esc(p.code)}</span><span class="desc">${esc(p.description)}</span><span class="packs">${esc(p.packs)}</span></div>`).join('')
   acList.style.display = 'block'; acPosition()
 }
+/** CIF autofill: only when the order's INCO term is CIF and the product's CIF is in the order currency; the price stays editable */
+function applyCif(tr: HTMLTableRowElement, p: ProductRef) {
+  if (getTerm() !== 'CIF' || p.cif == null || p.cif_currency !== getCurrency()) return
+  const el = cellEl(tr, '.cif-input'); el.value = String(p.cif); el.title = `CIF on file: ${p.cif} ${p.cif_currency}`
+}
 export function applyAms(tr: HTMLTableRowElement, code: string) {
   const el = cellEl(tr, '.ams-input'), e = amsFor(code)
   if (e) { el.value = String(e.avg); el.title = e.title } else el.title = 'No AMS found for this product'
@@ -126,6 +136,7 @@ function acPick(i: number) {
   cellEl<HTMLTextAreaElement>(tr, '.packs-input').value = p.packs
   applyAms(tr, p.code); applyStock(tr, p.code)
   tr.querySelectorAll('textarea').forEach(autoGrow)
+  applyCif(tr, p)
   acClose(); recalcRow(tr); recalcTotal(); markDirty()
 }
 function wireAutocomplete(tr: HTMLTableRowElement, kind: 'code' | 'desc') {
@@ -158,7 +169,7 @@ export function collect(): OrderSave {
       product_code: v('.code-input').trim(), description: v('.desc-input').trim(), packs: v('.packs-input'),
       price: nz(v('.cif-input')), shipping: hasShipping() ? nz(v('.ship-input')) : null, on_hand: nz(v('.onhand-input')),
       sdq: nz(v('.sdq-input')), quantity: nz(v('.qty-input')), total: nz(cellEl(tr, '.total-cell').textContent),
-      ams: nz(v('.ams-input')), stock_duration: nz(cellEl(tr, '.dur-cell').textContent), free_goods: v('.free-goods-input'),
+      ams: nz(v('.ams-input')), projected_ams: nz(v('.pams-input')), stock_duration: nz(tr.dataset.d1), free_goods: v('.free-goods-input'),
       urgency: sel === '__date__' ? v('.shipment-date') : sel, eta: v('.eta-input'),
     }
   }).filter(i => i.product_code || i.description)
@@ -187,7 +198,7 @@ export function fill(o: Partial<OrderFull>) {
       const tr = addRow({ code: it.product_code, description: it.description, packs: it.packs })
       const set = (sel: string, x: unknown) => { cellEl(tr, sel).value = x == null ? '' : String(x) }
       set('.cif-input', it.price); set('.ship-input', it.shipping); set('.onhand-input', it.on_hand); set('.sdq-input', it.sdq); set('.qty-input', it.quantity)
-      set('.ams-input', it.ams); set('.free-goods-input', it.free_goods); set('.eta-input', it.eta)
+      set('.ams-input', it.ams); set('.pams-input', it.projected_ams); set('.free-goods-input', it.free_goods); set('.eta-input', it.eta)
       tr.querySelectorAll('textarea').forEach(autoGrow)
       if (it.id) tr.dataset.id = String(it.id)
       if (it.reg_flag_no) {                                           // flagged by Regulatory: red *n, and the row cannot be deleted
@@ -225,7 +236,7 @@ export function exportCSV() {
     ['INCO Terms', term], ['Currency', cur], ['Payment Method', pay + (pay === 'L/C' && val('ttDays').value ? ' [' + val('ttDays').value + ' days]' : '')], ['Shipping Method', val('shippingMethod').value], ['Market', val('market').value], []]
   const head = ['Product Code', 'Description', 'Packs', `${term} (${cur})`]
   if (ship) head.push(`Shipping (${cur})`)
-  head.push('On Hand', 'SDQ', 'Qty', $('totalTh').textContent || '', 'AMS', 'Stock Duration', 'Free Goods', 'Urgency', 'ETA')
+  head.push('On Hand', 'SDQ', 'Qty', $('totalTh').textContent || '', 'AMS', 'Projected AMS', 'Stock Duration (AMS)', 'Stock Duration (Projected)', 'Free Goods', 'Urgency', 'ETA')
   rows.push(head)
   qsa<HTMLTableRowElement>('#productBody tr:not(.removed)').forEach(tr => {
     const sel = cellEl<HTMLSelectElement>(tr, '.shipment-input').value
@@ -234,7 +245,7 @@ export function exportCSV() {
     const total = cellEl(tr, '.total-cell').textContent || ''
     const r = [g('.code-input'), g('.desc-input'), g('.packs-input'), g('.cif-input')]
     if (ship) r.push(g('.ship-input'))
-    r.push(g('.onhand-input'), g('.sdq-input'), g('.qty-input'), total === '—' ? '' : total, g('.ams-input'), cellEl(tr, '.dur-cell').textContent || '', g('.free-goods-input'), urg, g('.eta-input'))
+    r.push(g('.onhand-input'), g('.sdq-input'), g('.qty-input'), total === '—' ? '' : total, g('.ams-input'), g('.pams-input'), cellEl(tr, '.dur-cell .d1')?.textContent ?? (cellEl(tr, '.dur-cell').textContent || ''), cellEl(tr, '.dur-cell .d2')?.textContent || '', g('.free-goods-input'), urg, g('.eta-input'))
     rows.push(r)
   })
   rows.push([], ['Notes', val('notes').value], [], [`Total Order Value (${cur})`, $('totalOrderValue').textContent || ''])

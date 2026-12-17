@@ -55,3 +55,18 @@ tr.rm td { text-decoration:line-through; color:#7b8794; }
 .mk-types label { display:flex; align-items:center; gap:4px; cursor:pointer; }
 .mk-types .mk-date { padding:3px 6px; border:1px solid #b8c2cf; border-radius:6px; font:inherit; font-size:12px; }
 .rn-resolve { margin-top:6px; font-size:12px; color:#1e3a8a; background:#eff6ff; border:1px solid #93c5fd; border-radius:6px; padding:5px 8px; white-space:pre-wrap; overflow-wrap:anywhere; }
+
+.det-box{margin:12px 0;border:1px solid #c4b5fd;border-radius:8px;padding:8px 10px;background:#faf8ff}
+.det{margin:4px 0;font-size:12px}.det summary{cursor:pointer;padding:3px 0}
+.det-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 10px;margin:6px 0}
+.det-grid label{font-size:10px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+.det-grid input{font-size:12px;padding:4px 6px;border:1px solid var(--border-strong,#cbd5e1);border-radius:5px}
+.det-warn{color:#b91c1c;font-weight:600;font-size:11px}
+.reg-det{margin:10px 0;border:1px solid #c4b5fd;border-radius:6px;padding:6px 8px;background:#faf8ff;font-size:11px}
+.reg-det .rd-h{font-weight:700;color:#5b21b6;text-transform:uppercase;font-size:10px;margin-bottom:4px}
+.reg-det table{width:100%;border-collapse:collapse}.reg-det th,.reg-det td{border:1px solid #ddd6fe;padding:2px 5px;text-align:left}
+.reg-det th{background:#ede9fe;font-size:10px}.reg-det td.bad{color:#b91c1c;font-weight:700}.reg-det tr.warn td{color:#b91c1c;font-weight:600;background:#fef2f2}
+@media (max-width:800px){.det-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.print-only{display:none}
+@media print{.print-only{display:block}.det-box{display:none}}

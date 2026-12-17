@@ -81,7 +81,8 @@
           <th class="c-qty">Quantity</th>
           <th class="c-total" id="totalTh">Total</th>
           <th class="c-ams">AMS</th>
-          <th class="c-dur">Stock Duration</th>
+          <th class="c-pams">Projected AMS</th>
+          <th class="c-dur">Stock Duration<div class="dur-sub">AMS | Projected</div></th>
           <th class="c-free">Free Goods (QTY)</th>
           <th class="c-urg">Shipment / Urgency</th>
           <th class="c-eta">ETA</th>
@@ -95,14 +96,14 @@
 
     <div class="notes-row"><label for="notes">Notes</label><input type="text" id="notes" autocomplete="off"></div>
 
-    <div class="seal" id="sealBox" style="display:none"><div id="stampHost"></div><div id="regNotesHost"></div></div>
+    <div class="seal" id="sealBox" style="display:none"><div id="stampHost"></div><div id="regNotesHost"></div><div class="approved-seal" id="approvedSeal" aria-hidden="true">APPROVED</div></div>
+    <div id="regDetailsHost"></div>
 
     <div class="bottom">
       <div class="signs">
         <div class="sign"><div class="t">Prepared By</div><div class="sig-box" id="sigPrep"><span class="sig-ph">signed automatically</span></div><div class="n"><span id="sigPrepN"></span> <span style="color:var(--muted)" id="sigPrepD"></span></div></div>
         <div class="sign"><div class="t">Reviewed By</div><div class="sig-box" id="sigRev"><span class="sig-ph">—</span></div><div class="n"><span id="sigRevN"></span> <span style="color:var(--muted)" id="sigRevD"></span></div></div>
         <div class="sign"><div class="t">Approved By</div><div class="sig-box" id="sigApp"><span class="sig-ph">—</span></div><div class="n"><span id="sigAppN"></span> <span style="color:var(--muted)" id="sigAppD"></span></div></div>
-        <div class="approved-seal" id="approvedSeal" aria-hidden="true">APPROVED</div>
       </div>
       <div class="total-block">
         <span class="label" id="totalLabel">Total Order Value</span>
@@ -123,11 +124,14 @@
       <div class="field"><label>Product Code</label><input id="pmCode"></div>
       <div class="field"><label>Description</label><input id="pmDesc"></div>
       <div class="field"><label>Packs</label><input id="pmPacks"></div>
+      <div style="display:flex;gap:8px"><div class="field" style="flex:1"><label>CIF price (optional)</label><input id="pmCif" type="number" step="0.01" min="0"></div>
+        <div class="field" style="width:110px"><label>Currency</label><select id="pmCur"><option>USD</option><option>EUR</option><option>GBP</option><option>LKR</option><option>INR</option><option>CNY</option><option>JPY</option><option>AUD</option><option>SGD</option><option>AED</option></select></div></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn-primary" id="pmUpdateBtn" style="background:var(--primary);color:#fff" disabled>Update Record</button>
         <button class="btn-primary" id="pmAddBtn" style="background:var(--success);color:#fff">Add as New</button>
         <button class="btn-ghost" id="pmClearBtn" style="background:#fff;color:var(--text);border-color:var(--border-strong)">Clear</button>
               </div>
+      <div class="field" style="margin-top:10px"><label>Upload products (Excel / CSV): Product Code, Description, Packs, CIF, Currency</label><input type="file" id="pmFile" accept=".xlsx,.xls,.csv"></div>
       <div class="pm-msg" id="pmMsg"></div>
     </div>
   </div>

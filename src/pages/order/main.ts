@@ -1,3 +1,4 @@
+import { detailsHtml } from '../../regdetails.ts'
 import '../../styles/order.css'
 import { Api, ApiError } from '../../api.ts'
 import { goHome, logout, ss, startIdleWatch } from '../../auth.ts'
@@ -74,8 +75,9 @@ function paintSigs(o: OrderFull | null) {
 function paintSeal(o: OrderFull | null) {
   const notes = o ? regNotesHtml(o) : ''
   const on = !!o && !!(o.regulatory_required || o.regulatory_reg_by || o.regulatory_imp_by || notes)
-  $('sealBox').style.display = on ? 'flex' : 'none'
-  if (!on || !o) return
+  $('sealBox').style.display = on || o?.status === 'approved' ? 'flex' : 'none'   // an approved order shows the APPROVED seal in this row, regulatory or not
+  $('regDetailsHost').innerHTML = o ? detailsHtml(o.items) : ''
+  if (!on || !o) { $('stampHost').innerHTML = ''; $('regNotesHost').innerHTML = ''; return }
   $('stampHost').innerHTML = stampHtml(o)
   $('regNotesHost').innerHTML = notes
 }
@@ -97,11 +99,12 @@ function paintReturn() {
   resolveKey = key; box.hidden = false
   const toApprover = o.regulatory_return_to === 'pending_approval'
   const fl = o.items.filter(i => i.reg_flag_no && !i.removed).sort((a, b) => (a.reg_flag_no || 0) - (b.reg_flag_no || 0))
-  box.innerHTML = `<h3>Returned from Regulatory</h3><p>For each flagged product, change the ETA (the new date must differ) or remove it. Nothing else on the order can be changed. The order then goes to ${toApprover ? 'the approver' : 'the reviewer'}.</p>` +
+  box.innerHTML = `<h3>Returned from Regulatory</h3><p>For each flagged product, change the ETA (the new date must differ), remove it, or ignore the note and proceed as is. Nothing else on the order can be changed. The order then goes to ${toApprover ? 'the approver' : 'the reviewer'}.</p>` +
     fl.map(it => `<div class="fl-card" data-id="${it.id}"><div class="fl-head"><b>*${it.reg_flag_no}</b>${esc(it.product_code || '')} <span>${esc(it.description || '')} · current ETA ${esc(it.eta || '—')}</span></div>
       <div class="fl-note">${esc(it.reg_flag_note || '')}</div>
       <div class="fl-opts"><label><input type="radio" name="fl${it.id}" value="eta"> Change ETA to <input type="date" class="fl-date" value="${esc(it.eta || '')}"></label>
-      <label><input type="radio" name="fl${it.id}" value="remove"> Remove this product</label></div></div>`).join('') +
+      <label><input type="radio" name="fl${it.id}" value="remove"> Remove this product</label>
+      <label><input type="radio" name="fl${it.id}" value="ignore"> Ignore and proceed (no change)</label></div></div>`).join('') +
     `<label class="fl-nl" for="flNote">Note (required) — kept for Regulatory and seen by the ${toApprover ? 'approver' : 'reviewer'}</label><textarea class="fl-text" id="flNote" rows="2" maxlength="500" placeholder="e.g. Supplier confirmed the new shipment date"></textarea><div class="fl-msg" id="flMsg"></div><div class="fl-actions"><button class="go" id="flGo" type="button">Send to ${toApprover ? 'approver' : 'reviewer'}…</button><button class="cancel" id="flCancel" type="button">Cancel this order…</button></div>`
   box.querySelectorAll<HTMLInputElement>('.fl-date').forEach(d => { d.onfocus = () => { const r = d.closest('.fl-card')!.querySelector<HTMLInputElement>('input[value=eta]'); if (r) r.checked = true } })
   $('flGo').onclick = () => void resolveNow()
@@ -115,6 +118,7 @@ async function resolveNow() {
     const no = card.querySelector('.fl-head b')?.textContent
     if (!pick) { $('flMsg').textContent = `Choose an action for ${no}.`; return }
     if (pick.value === 'remove') out.push({ item_id: id, action: 'remove' })
+    else if (pick.value === 'ignore') out.push({ item_id: id, action: 'ignore' })
     else {
       const eta = card.querySelector<HTMLInputElement>('.fl-date')!.value
       if (!eta) { $('flMsg').textContent = `Pick the new ETA for ${no}.`; return }
